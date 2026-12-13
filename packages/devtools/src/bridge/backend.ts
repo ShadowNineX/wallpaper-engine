@@ -119,7 +119,7 @@ export function executeCommand(store: SimulatorStore, command: Command): void {
     case 'audio':
       Object.assign(audioSettings, command.settings);
       if (audioState.mode !== command.mode)
-        setAudioMode(command.mode, store.general);
+        setAudioMode(command.mode, store);
       return;
     case 'select-file':
       executeFileSelection(store, command);
@@ -166,9 +166,11 @@ export function createBackend(pinia: Pinia, shell: (command: Extract<Command, { 
           : value,
       );
     }
-    const directorySelections = Object.create(null) as Record<string, { id: string; path: string }>;
-    for (const [key, selection] of Object.entries(store.directorySelections))
-      directorySelections[key] = { id: selection.id, path: selection.path };
+    const directorySelections: HostSnapshot['state']['directorySelections'] = Object.create(null);
+    for (const [key, selection] of Object.entries(store.directorySelections)) {
+      const fileCount = selection.files ? selection.files.length : selection.fileCount;
+      directorySelections[key] = { id: selection.id, path: selection.path, fileCount };
+    }
     const cleaned = Value.Clean(HostSnapshotSchema, Value.Clone({
       state: {
         listenerCounts: Value.Clone(store.listenerCounts),

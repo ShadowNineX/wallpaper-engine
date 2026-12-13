@@ -21,13 +21,36 @@ afterEach(() => {
 });
 
 describe('generalTab', () => {
-  it('offers the full example list and preserves existing values on insertion', async () => {
-    const [{ default: GeneralTab }, { default: USelect }] = await Promise.all([
+  it('lets the wheel scroll over a focused FPS field and commits edits only on Send', async () => {
+    const [{ default: GeneralTab }, { listenerFns }] = await Promise.all([
       import('../../src/tabs/GeneralTab.vue'),
-      import('@nuxt/ui/components/Select.vue'),
+      import('../../src/store'),
     ]);
+    const applyGeneralProperties = vi.fn();
+    listenerFns.property = { applyGeneralProperties };
+    const wrapper = mount(GeneralTab, { attachTo: document.body });
+    const input = wrapper.get<HTMLInputElement>('input#general-fps');
+    input.element.focus();
+    const wheel = new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true });
+    expect(input.element.dispatchEvent(wheel)).toBe(true);
+    await input.trigger('keydown', { key: 'ArrowUp' });
+    expect(input.element.value).toBe('61');
+    expect(wrapper.text()).toContain('Unsent edit');
+    await wrapper.get('button[aria-expanded="false"]').trigger('click');
+    const button = (label: string) => wrapper.findAll('button').find(b => b.text() === label)!;
+    await button('Send settings').trigger('click');
+    expect(applyGeneralProperties).toHaveBeenLastCalledWith({ fps: 60, language: 'en-us' });
+    await button('Send').trigger('click');
+    expect(applyGeneralProperties).toHaveBeenLastCalledWith({ fps: 61, language: 'en-us' });
+    wrapper.unmount();
+  });
+
+  it('offers the full example list and preserves existing values on insertion', async () => {
+    const { default: GeneralTab } = await import('../../src/tabs/GeneralTab.vue');
     const wrapper = mount(GeneralTab);
-    const select = wrapper.findComponent(USelect);
+    const disclosure = wrapper.get('button[aria-expanded="false"]');
+    await disclosure.trigger('click');
+    const select = wrapper.getComponent({ name: 'SelectMenu' });
     const editor = wrapper.get('textarea');
     expect(select.props()).toMatchObject({ items: expect.any(Array) });
     expect((select.props() as { items: string[] }).items).toHaveLength(59);
@@ -40,7 +63,7 @@ describe('generalTab', () => {
       apprules: null,
       monitormap: { display1: { absx: 0, absy: 0, location: 0, relx: 0, rely: 0, timestamp: 0 } },
     });
-    expect(wrapper.get('summary').text()).toContain('0 active');
+    expect(disclosure.text()).toContain('0 active');
     wrapper.unmount();
   });
 
@@ -53,12 +76,14 @@ describe('generalTab', () => {
     const applyGeneralProperties = vi.fn();
     listenerFns.property = { applyGeneralProperties };
     const wrapper = mount(GeneralTab);
+    const disclosure = wrapper.get('button[aria-expanded="false"]');
+    await disclosure.trigger('click');
     const editor = wrapper.get('textarea');
     const button = (label: string) => wrapper.findAll('button').find(b => b.text().trim() === label)!;
     expect(JSON.parse(editor.element.value)).toEqual({ apprules: null });
-    expect(wrapper.get('summary').text()).toContain('1 active');
+    expect(disclosure.text()).toContain('1 active');
     await editor.setValue('{"location":{"videoaudiooutput":1}}');
-    expect(wrapper.get('#experimental-feedback').text()).toContain('location.videoaudiooutput');
+    expect(wrapper.get('[role="alert"]').text()).toContain('location.videoaudiooutput');
     expect(button('Send settings').attributes('disabled')).toBeDefined();
     await editor.setValue('{"location":{"videoaudiooutput":true}}');
     expect(applyGeneralProperties).not.toHaveBeenCalled();
@@ -68,7 +93,7 @@ describe('generalTab', () => {
     expect(applyGeneralProperties).toHaveBeenCalledOnce();
     await button('Send settings').trigger('click');
     expect(applyGeneralProperties).toHaveBeenLastCalledWith({ fps: 60, language: 'en-us' });
-    expect(wrapper.get('summary').text()).toContain('0 active');
+    expect(disclosure.text()).toContain('0 active');
     wrapper.unmount();
   });
 

@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue';
+import UFormField from '@nuxt/ui/components/FormField.vue';
 import UInputNumber from '@nuxt/ui/components/InputNumber.vue';
 import { storeToRefs } from 'pinia';
 import Pause from '~icons/ph/pause-duotone';
 import Play from '~icons/ph/play-duotone';
 import CallbackStatus from '../components/CallbackStatus.vue';
 import ExperimentalSettings from '../components/ExperimentalSettings.vue';
+import { usePanelStore } from '../panel';
 import { useDevtoolsStore } from '../store';
 
 const store = useDevtoolsStore();
+const panel = usePanelStore();
 const { general, listenerCounts } = storeToRefs(store);
+
+function sendFps(): void {
+  if (panel.fpsDraft !== undefined)
+    general.value.fps = panel.fpsDraft;
+  panel.fpsDraft = undefined;
+  store.applyFps();
+}
 </script>
 
 <template>
@@ -21,7 +31,7 @@ const { general, listenerCounts } = storeToRefs(store);
             Wallpaper runtime
           </h2>
           <p class="we-card-description">
-            Send app settings and pause events to the wallpaper.
+            The wallpaper controls its frame rate. Pausing also stops simulated audio until you resume.
           </p>
         </div>
         <CallbackStatus
@@ -31,33 +41,35 @@ const { general, listenerCounts } = storeToRefs(store);
         />
       </div>
 
-      <div class="divide-y divide-we-border/70 border-y border-we-border/70">
-        <div class="we-field py-3.5">
-          <div>
-            <label for="general-fps" class="we-field-label">FPS limit</label>
-            <div class="mt-0.5 text-[11px] text-we-faint">
-              0 is unlimited
-            </div>
-          </div>
+      <div class="divide-y divide-we-border/70 border-t border-we-border/70">
+        <UFormField
+          label="FPS limit"
+          :description="panel.fpsDraft !== undefined ? 'Unsent edit' : '0 is unlimited'"
+          orientation="horizontal"
+          size="sm"
+          class="we-field py-3.5"
+          :ui="{ description: 'text-[11px] text-we-faint' }"
+        >
           <div class="flex items-center gap-2">
             <UInputNumber
               id="general-fps"
-              :model-value="general.fps"
+              disable-wheel-change
+              :model-value="panel.fpsDraft ?? general.fps"
               :min="0"
               :max="240"
               size="sm"
               class="min-w-0 flex-1"
               @update:model-value="
                 (value) => {
-                  if (value !== undefined && Number.isFinite(value)) general.fps = value;
+                  if (value != null && Number.isFinite(value)) panel.fpsDraft = value === general.fps ? undefined : value;
                 }
               "
             />
-            <UButton size="sm" color="primary" @click="store.applyFps()">
+            <UButton size="sm" color="primary" @click="sendFps">
               Send
             </UButton>
           </div>
-        </div>
+        </UFormField>
 
         <div class="we-field py-3.5">
           <div>
@@ -65,17 +77,18 @@ const { general, listenerCounts } = storeToRefs(store);
               Run state
             </div>
             <div class="mt-0.5 text-[11px] text-we-faint">
-              Sends immediately
+              Applies immediately
             </div>
           </div>
           <div
             aria-label="Wallpaper run state"
-            class="grid grid-cols-2 gap-1"
+            role="group"
+            class="we-segments grid-cols-2"
           >
             <UButton
               size="sm"
               color="neutral"
-              :variant="general.paused ? 'outline' : 'soft'"
+              variant="ghost"
               :aria-pressed="!general.paused"
               @click="store.applyPaused(false)"
             >
@@ -85,7 +98,7 @@ const { general, listenerCounts } = storeToRefs(store);
             <UButton
               size="sm"
               color="neutral"
-              :variant="general.paused ? 'soft' : 'outline'"
+              variant="ghost"
               :aria-pressed="general.paused"
               @click="store.applyPaused(true)"
             >

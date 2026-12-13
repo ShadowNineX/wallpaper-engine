@@ -5,10 +5,10 @@ import type {
 } from '../../../wallpaper-engine/src/types/project';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
-import { ref } from 'vue';
-import RefreshCw from '~icons/ph/arrows-clockwise';
+import { computed, ref } from 'vue';
 import FolderOpen from '~icons/ph/folder-open';
 import X from '~icons/ph/x';
+import { WALLPAPER_IMAGE_EXTENSIONS, WALLPAPER_VIDEO_EXTENSIONS } from '../../../wallpaper-engine/src/types/dev-files';
 import { isRemoteFrontend, sendRemoteCommand } from '../bridge/remote';
 import {
   devFilePickerAvailable,
@@ -33,6 +33,17 @@ const props = defineProps<{
 
 const store = useDevtoolsStore();
 const browsing = ref(false);
+const fileCount = computed(() => {
+  const selection = store.directorySelections[props.propKey];
+  return selection?.files ? selection.files.length : selection?.fileCount;
+});
+const formats = computed(() => {
+  if (props.def.fileType === 'video')
+    return WALLPAPER_VIDEO_EXTENSIONS.join(', ');
+  if (props.def.fileType === 'image')
+    return WALLPAPER_IMAGE_EXTENSIONS.join(', ');
+  return 'image or video files';
+});
 
 async function browseRemotePath(): Promise<void> {
   const selection = await pickBrowserSelection(props.def.type, props.def.fileType);
@@ -111,6 +122,7 @@ function clearPath(): void {
           def.type === 'file' ? 'No file selected' : 'No folder selected'
         "
         :model-value="store.propertyDisplayPaths[propKey] ?? ''"
+        :aria-describedby="`${propKey}-selection-info`"
         class="h-9 min-w-0 flex-1 font-mono text-[11px]"
       />
       <UButton
@@ -119,12 +131,11 @@ function clearPath(): void {
         variant="outline"
         class="h-9 shrink-0 gap-1.5 px-3 text-[12px]"
         :disabled="browsing || !devFilePickerAvailable"
-        :aria-busy="browsing"
+        :loading="browsing"
         data-browse-path
         @click="browsePath"
       >
-        <RefreshCw v-if="browsing" class="size-3 animate-spin" />
-        <FolderOpen v-else class="size-3" />
+        <FolderOpen v-if="!browsing" class="size-3" />
         Browse
       </UButton>
       <UButton
@@ -142,8 +153,20 @@ function clearPath(): void {
         <X class="size-3" />
       </UButton>
     </div>
-    <p v-if="!devFilePickerAvailable" class="px-1 text-[11px] text-we-faint">
-      This browser cannot expose selected local files.
+    <p :id="`${propKey}-selection-info`" role="status" class="text-[11px] leading-4 text-we-faint">
+      <template v-if="!devFilePickerAvailable">
+        This browser cannot expose selected local files.
+      </template>
+      <span v-else-if="fileCount === 0" class="text-amber-300">No matching files. Choose a folder with {{ formats }}.</span>
+      <template v-else-if="fileCount !== undefined">
+        {{ fileCount }} {{ fileCount === 1 ? 'file' : 'files' }} available. Browse again to refresh.
+      </template>
+      <template v-else-if="def.type === 'directory'">
+        Choose a folder with {{ formats }}.
+      </template>
+      <template v-else>
+        Supported formats include {{ formats }}.
+      </template>
     </p>
   </div>
 </template>

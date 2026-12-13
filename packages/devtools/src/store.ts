@@ -14,7 +14,7 @@ import type {
 } from '../../wallpaper-engine/src/types/listeners';
 import type { WallpaperPropertyDefinition } from '../../wallpaper-engine/src/types/project';
 import { defineStore } from 'pinia';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { parseExperimentalSettings } from '../../wallpaper-engine/src/experimental-settings';
 import { invokeHostCallback } from './callbacks';
 import { cfg, hostLanguage, propDefs } from './config';
@@ -27,6 +27,8 @@ type RuntimePropertyDefinition = Exclude<
   { type: 'group' | 'divider' }
 >;
 type RuntimePropertyValues = Record<string, WallpaperPropertyRuntimeValue>;
+// Only the host retains file entries. The embedded panel receives their count.
+type DirectorySelection = DevDirectorySelection | { id: string; path: string; fileCount: number; files?: never };
 
 interface DirectoryChangeSummary {
   addedOrChanged: string[];
@@ -119,11 +121,11 @@ function startupProperties(values: RuntimePropertyValues): WallpaperUserProperti
 
 function deliverSelectedDirectories(
   listener: WallpaperPropertyListener,
-  selections: Record<string, DevDirectorySelection>,
+  selections: Record<string, DirectorySelection>,
 ): boolean {
   let succeeded = true;
   for (const [key, selection] of Object.entries(selections)) {
-    if (!isFetchAllDirectory(key) || selection.files.length === 0)
+    if (!isFetchAllDirectory(key) || !selection.files?.length)
       continue;
     const delivered = invokeHostCallback(() => listener.userDirectoryFilesAddedOrChanged?.(
       key,
@@ -164,15 +166,17 @@ function fanout<T>(
   list: Array<(payload: T) => void>,
   payload: T,
   label: string,
+  announceSuccess = true,
 ): boolean {
   if (list.length === 0) {
     notify(`No ${label} listener registered.`);
     return false;
   }
   const succeeded = deliver(list, payload);
-  notify(succeeded
-    ? `Sent ${label}.`
-    : `Some ${label} callbacks failed. Check the browser console for details.`);
+  if (!succeeded)
+    notify(`Some ${label} callbacks failed. Check the browser console for details.`);
+  else if (announceSuccess)
+    notify(`Sent ${label}.`);
   return succeeded;
 }
 
@@ -201,11 +205,12 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     createInitialDisplayPaths(),
   );
   const general = reactive({ fps: 60, paused: false });
+  const audioRecording = computed(() => cfg.supportsAudioProcessing !== false && currentValues.audioprocessing?.value === true);
   // One replaceable snapshot keeps dynamic device/plugin keys out of Pinia's
   // deep merge and bridge patch paths. Each callback receives fresh objects.
   const experimentalSettingsJson = ref(JSON.stringify(cfg.experimentalGeneralProperties ?? {}));
   const directoryFiles = reactive<Record<string, string[]>>(createMutableRecord());
-  const directorySelections = reactive<Record<string, DevDirectorySelection>>(
+  const directorySelections = reactive<Record<string, DirectorySelection>>(
     createMutableRecord(),
   );
 
@@ -344,11 +349,11 @@ export const useDevtoolsStore = defineStore('devtools', () => {
 
   function notifyDirectoryChanges(
     key: string,
-    previous: DevDirectorySelection | undefined,
+    previous: DirectorySelection | undefined,
     next: DevDirectorySelection | undefined,
   ): DirectoryChangeSummary {
     const previousByPath = new Map(
-      previous?.files.map(file => [file.relativePath, file]) ?? [],
+      previous?.files?.map(file => [file.relativePath, file]) ?? [],
     );
     const nextByPath = new Map(
       next?.files.map(file => [file.relativePath, file]) ?? [],
@@ -506,7 +511,8 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     if (!requireActiveMedia())
       return;
     lastPlaybackState.value = state;
-    fanout(listenerFns.mediaPlayback, { state }, 'media playback');
+    // The selected button already confirms playback. Keep errors visible.
+    fanout(listenerFns.mediaPlayback, { state }, 'media playback', false);
   }
 
   function sendMediaTimeline(): void {
@@ -529,6 +535,7 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     listenerCounts,
     // wallpaper property state
     currentValues,
+    audioRecording,
     general,
     experimentalSettingsJson,
     directoryFiles,

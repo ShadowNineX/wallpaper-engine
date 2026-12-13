@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { ObjectDirective } from 'vue';
 import UAlert from '@nuxt/ui/components/Alert.vue';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
+import UScrollArea from '@nuxt/ui/components/ScrollArea.vue';
 import UTabs from '@nuxt/ui/components/Tabs.vue';
 import { useEventListener } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
@@ -15,7 +17,7 @@ import Sidebar from '~icons/ph/sidebar-simple';
 import SlidersHorizontal from '~icons/ph/sliders-horizontal-duotone';
 import AudioLines from '~icons/ph/waveform-duotone';
 import X from '~icons/ph/x';
-import { AUDIO_MODE_LABELS, audioState } from './audio';
+import { AUDIO_MODE_LABELS, audioDelivery, audioState } from './audio';
 import { cfg } from './config';
 import { useDevtoolsStore } from './store';
 import AudioTab from './tabs/AudioTab.vue';
@@ -83,13 +85,16 @@ const tabComponents = {
 } as const;
 
 const store = useDevtoolsStore();
-const { listenerCounts, mediaActive } = storeToRefs(store);
+const { mediaActive } = storeToRefs(store);
 const audioStatus = computed<TabStatus>(() => {
-  if (audioState.mode === 'off')
+  const state = audioDelivery(store);
+  if (state === 'blocked')
+    return { label: 'Recording off', tone: 'warning' };
+  if (state === 'off')
     return { label: 'Off', tone: 'neutral' };
-  if (listenerCounts.value.audio === 0)
+  if (state === 'waiting')
     return { label: 'No listener', tone: 'warning' };
-  if (store.general.paused)
+  if (state === 'paused')
     return { label: 'Paused', tone: 'warning' };
   return { label: AUDIO_MODE_LABELS[audioState.mode], tone: 'positive' };
 });
@@ -125,8 +130,29 @@ function readActiveTab(): TabId {
 }
 
 const active = ref<TabId>(readActiveTab());
+// Read once on tab exit. Keep wheel and touch scrolling off Vue's update path.
+const scrollPositions = new Map<TabId, number>();
+const vRememberScroll: ObjectDirective<HTMLElement, TabId> = {
+  mounted(element, { value }) {
+    const top = scrollPositions.get(value);
+    if (top)
+      element.scrollTo({ top, behavior: 'instant' });
+  },
+  beforeUnmount(element, { value }) {
+    scrollPositions.set(value, element.scrollTop);
+  },
+};
 const navigationDirection = ref<'forward' | 'backward'>();
-const dragPointer = ref<number>();
+const dragPointer = ref<{
+  id: number;
+  grabX: number;
+  grabY: number;
+  screenX: number;
+  screenY: number;
+  dx: number;
+  dy: number;
+  moving: boolean;
+}>();
 
 function startDrag(event: PointerEvent): void {
   if (!appProps.embedded || !appProps.connected || appProps.detached || event.button !== 0
@@ -135,23 +161,51 @@ function startDrag(event: PointerEvent): void {
     return;
   }
   event.preventDefault();
-  dragPointer.value = event.pointerId;
+  dragPointer.value = {
+    id: event.pointerId,
+    grabX: event.clientX,
+    grabY: event.clientY,
+    screenX: event.screenX,
+    screenY: event.screenY,
+    dx: 0,
+    dy: 0,
+    moving: false,
+  };
   (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-  emit('drag', 'start', event.clientX, event.clientY);
 }
 
-useEventListener(window, 'pointermove', (event) => {
-  if (dragPointer.value === event.pointerId)
-    emit('drag', 'move', event.clientX, event.clientY);
-});
-function stopDrag(event: PointerEvent): void {
-  if (dragPointer.value !== event.pointerId)
+function moveDrag(event: PointerEvent): void {
+  const drag = dragPointer.value;
+  if (!drag || drag.id !== event.pointerId)
     return;
-  dragPointer.value = undefined;
-  emit('drag', 'end', event.clientX, event.clientY);
+  // The iframe moves between events. Only the initial grab is frame-local.
+  const dx = event.screenX - drag.screenX;
+  const dy = event.screenY - drag.screenY;
+  if (!drag.moving) {
+    if (Math.hypot(dx, dy) < 4)
+      return;
+    drag.moving = true;
+    emit('drag', 'start', drag.grabX, drag.grabY);
+  }
+  drag.dx = dx;
+  drag.dy = dy;
+  emit('drag', 'move', dx, dy);
 }
+
+function stopDrag(event: PointerEvent): void {
+  const drag = dragPointer.value;
+  if (!drag || drag.id !== event.pointerId)
+    return;
+  if (event.type === 'pointerup')
+    moveDrag(event);
+  dragPointer.value = undefined;
+  if (drag.moving)
+    emit('drag', 'end', drag.dx, drag.dy);
+}
+useEventListener(window, 'pointermove', moveDrag);
 useEventListener(window, 'pointerup', stopDrag);
 useEventListener(window, 'pointercancel', stopDrag);
+useEventListener(window, 'lostpointercapture', stopDrag);
 
 function moveWithKeyboard(event: KeyboardEvent): void {
   if (event.target !== event.currentTarget || !appProps.embedded || !appProps.connected || appProps.detached)
@@ -209,7 +263,7 @@ function getTabId(value: unknown): TabId {
   >
     <header
       class="we-command-bar"
-      :class="{ 'cursor-grab': appProps.embedded && !appProps.detached, 'cursor-grabbing': dragPointer !== undefined }"
+      :class="{ 'cursor-grab touch-none': appProps.embedded && !appProps.detached, 'cursor-grabbing': dragPointer?.moving }"
       :tabindex="appProps.embedded && !appProps.detached ? 0 : undefined"
       :aria-label="appProps.embedded && !appProps.detached ? 'Move devtools: drag the header or use arrow keys' : undefined"
       @pointerdown="startDrag"
@@ -288,18 +342,18 @@ function getTabId(value: unknown): TabId {
 
         <template #default="{ item }">
           <span class="we-tab-label">{{ item.label }}</span>
-          <span v-if="item.status" data-tab-status class="we-tab-status" :class="statusColors[item.status.tone]">
+          <span v-if="item.status" data-tab-status class="we-tab-status" :title="item.status.label" :class="statusColors[item.status.tone]">
             <span class="we-status-dot" aria-hidden="true" />
             <span class="we-status-label">{{ item.status.label }}</span>
           </span>
         </template>
 
         <template #content="{ item }">
-          <div class="we-tab-scroll-region">
+          <UScrollArea v-remember-scroll="getTabId(item.value)" class="we-tab-scroll-region">
             <div class="we-tab-content">
               <component :is="tabComponents[getTabId(item.value)]" @reset="emit('resetPerformance')" />
             </div>
-          </div>
+          </UScrollArea>
         </template>
       </UTabs>
     </main>

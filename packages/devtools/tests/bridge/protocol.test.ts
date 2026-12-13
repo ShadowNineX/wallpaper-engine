@@ -372,7 +372,7 @@ describe('bridge protocol schemas', () => {
       const after = backend.snapshot();
       expect(applyHostPatch(before, makeHostPatch(before, after))).toEqual(after);
       expect(after.state.currentValues[protoKey]).toEqual({ value: 'Next cover' });
-      expect(after.state.directorySelections.constructor).toEqual({ id: 'next-gallery', path: 'Next gallery' });
+      expect(after.state.directorySelections.constructor).toEqual({ id: 'next-gallery', path: 'Next gallery', fileCount: 0 });
     }
     finally {
       backend.dispose();

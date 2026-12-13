@@ -54,6 +54,30 @@ function findTab(wrapper: ReturnType<typeof mount>, label: string) {
 }
 
 describe('devtools app shell', () => {
+  it('restores the scroll position and unsent runtime draft after leaving the tab', async () => {
+    const { default: App } = await import('../src/App.vue');
+    const wrapper = mount(App);
+    async function select(label: string) {
+      await findTab(wrapper, label).trigger('mousedown', { button: 0, ctrlKey: false });
+      await flushPromises();
+      return wrapper.get<HTMLElement>('.we-tab-scroll-region').element;
+    }
+
+    const runtime = await select('Runtime');
+    await wrapper.get('button[aria-expanded="false"]').trigger('click');
+    await wrapper.get('textarea').setValue('{"location":');
+    runtime.scrollTop = 218;
+    const media = await select('Media');
+    expect(media.scrollTop).toBe(0);
+    media.scrollTop = 76;
+    expect((await select('Runtime')).scrollTop).toBe(218);
+    expect(wrapper.get('textarea').element.value).toBe('{"location":');
+    await wrapper.findAll('button').find(b => b.text() === 'Discard edits')!.trigger('click');
+    expect(wrapper.get('textarea').element.value).toBe('{}');
+    expect((await select('Media')).scrollTop).toBe(76);
+    wrapper.unmount();
+  });
+
   it('disables controls while disconnected and prevents duplicate popup requests while opening', async () => {
     const { default: App } = await import('../src/App.vue');
     const wrapper = mount(App, {
@@ -89,15 +113,20 @@ describe('devtools app shell', () => {
     const wrapper = mount(App, { props: { embedded: true, connected: true } });
     const header = wrapper.get('.we-command-bar');
 
-    await header.trigger('pointerdown', { button: 0, pointerId: 4, clientX: 12, clientY: 24 });
-    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 4, clientX: 20, clientY: 32 }));
-    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 4, clientX: 28, clientY: 40 }));
+    await header.trigger('pointerdown', { button: 0, pointerId: 4, clientX: 12, clientY: 24, screenX: 420, screenY: 160 });
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 4, screenX: 421, screenY: 161 }));
+    expect(wrapper.emitted('drag')).toBeUndefined();
+    await header.trigger('pointerdown', { button: 0, pointerId: 4, clientX: 12, clientY: 24, screenX: 420, screenY: 160 });
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 4, clientX: 20, clientY: 32, screenX: 428, screenY: 168 }));
+    // The moving iframe caught up, so the pointer is back over its grab point.
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 4, clientX: 12, clientY: 24, screenX: 436, screenY: 176 }));
     await header.trigger('keydown', { key: 'ArrowLeft' });
 
     expect(wrapper.emitted('drag')).toEqual([
       ['start', 12, 24],
-      ['move', 20, 32],
-      ['end', 28, 40],
+      ['move', 8, 8],
+      ['move', 16, 16],
+      ['end', 16, 16],
       ['start', 0, 0],
       ['move', -20, 0],
       ['end', -20, 0],
@@ -108,7 +137,7 @@ describe('devtools app shell', () => {
     await header.trigger('pointerdown', { button: 0, pointerId: 6, clientX: 1, clientY: 1 });
     await wrapper.setProps({ connected: true, detached: true });
     await header.trigger('keydown', { key: 'ArrowRight' });
-    expect(wrapper.emitted('drag')).toHaveLength(6);
+    expect(wrapper.emitted('drag')).toHaveLength(7);
   });
 
   it('renders semantic Nuxt tabs and persists navigation between frontend views', async () => {

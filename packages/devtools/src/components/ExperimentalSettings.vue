@@ -1,18 +1,26 @@
 <script setup lang="ts">
+import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
-import USelect from '@nuxt/ui/components/Select.vue';
+import UFormField from '@nuxt/ui/components/FormField.vue';
+import USelectMenu from '@nuxt/ui/components/SelectMenu.vue';
 import UTextarea from '@nuxt/ui/components/Textarea.vue';
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { experimentalExamples, parseExperimentalSettings } from '../../../wallpaper-engine/src/experimental-settings';
+import { usePanelStore } from '../panel';
 import { useDevtoolsStore } from '../store';
+import PanelDisclosure from './PanelDisclosure.vue';
 
 const store = useDevtoolsStore();
+const panel = usePanelStore();
 const applied = computed(() => parseExperimentalSettings(store.experimentalSettingsJson));
 const count = computed(() => Object.keys(applied.value).length);
-const draft = ref('');
-watch(applied, (settings) => {
-  draft.value = JSON.stringify(settings, null, 2);
-}, { immediate: true });
+const formatted = computed(() => JSON.stringify(applied.value, null, 2));
+const draft = computed({
+  get: () => panel.experimentalDraft ?? formatted.value,
+  set: (value: string) => {
+    panel.experimentalDraft = value === formatted.value ? undefined : value;
+  },
+});
 
 const result = computed(() => {
   try {
@@ -27,7 +35,7 @@ const available = computed(() => {
   return settings ? Object.keys(experimentalExamples).filter(key => !Object.hasOwn(settings, key)) : [];
 });
 
-function insert(key: string): void {
+function insert(key: string | null | undefined): void {
   if (!key || !available.value.includes(key))
     return;
   const example = experimentalExamples[key as keyof typeof experimentalExamples];
@@ -35,53 +43,61 @@ function insert(key: string): void {
 }
 
 function send(): void {
-  if (result.value.settings)
+  if (result.value.settings) {
     store.applyExperimentalSettings(JSON.stringify(result.value.settings));
+    panel.experimentalDraft = undefined;
+  }
 }
 </script>
 
 <template>
-  <details class="we-card">
-    <summary class="we-card-title cursor-pointer">
-      Experimental settings
-      <span class="ml-1 text-[11px] font-normal text-we-faint">{{ count }} active</span>
-    </summary>
+  <PanelDisclosure v-model:open="panel.experimentalOpen" label="Experimental settings" class="we-card">
+    <template #status>
+      <UBadge color="neutral" size="sm" variant="subtle" class="ml-auto shrink-0">
+        {{ count }} active
+      </UBadge>
+      <UBadge v-if="panel.experimentalDraft !== undefined" color="warning" size="sm" variant="soft" class="shrink-0">
+        Unsent edits
+      </UBadge>
+    </template>
     <div class="mt-3 space-y-3">
       <p class="we-card-description">
-        Add synthetic fields to applyGeneralProperties. Use fictional device and app names.
+        Choose a sample, edit its value, then click <strong>Send settings</strong> to test your wallpaper. This leaves your real Wallpaper Engine settings unchanged.
       </p>
-      <USelect
+      <USelectMenu
         aria-label="Insert example setting"
         model-value=""
         :items="available"
         :disabled="!available.length"
-        placeholder="Insert example setting…"
+        :search-input="{ placeholder: 'Search settings…' }"
+        :placeholder="result.error ? 'Fix the JSON to insert a sample' : available.length ? 'Insert example setting…' : 'All settings included'"
         class="w-full"
         size="sm"
         @update:model-value="insert"
       />
-      <div>
-        <label for="experimental-settings" class="we-field-label">Extra fields (JSON)</label>
+      <UFormField
+        label="Settings to send (JSON)"
+        size="sm"
+        :error="result.error ?? false"
+        help="Replaces the extra fields in applyGeneralProperties. FPS and language are always included."
+        :ui="{ error: 'break-words', help: 'text-we-faint' }"
+      >
         <UTextarea
           id="experimental-settings"
           v-model="draft"
-          :aria-invalid="!!result.error"
-          aria-describedby="experimental-feedback"
           :spellcheck="false"
           :rows="8"
-          class="mt-1 w-full"
+          class="w-full"
           :ui="{ base: 'font-mono text-xs resize-y' }"
         />
-        <p
-          id="experimental-feedback"
-          class="mt-1 break-words text-[11px]"
-          :class="result.error ? 'text-rose-400' : 'text-we-faint'"
-          aria-live="polite"
-        >
-          {{ result.error || 'Send replaces the active extras. FPS and language stay included.' }}
-        </p>
-      </div>
+        <template #error="{ error }">
+          <span role="alert">{{ error }}</span>
+        </template>
+      </UFormField>
       <div class="flex flex-wrap justify-end gap-2">
+        <UButton v-if="panel.experimentalDraft !== undefined" size="sm" color="neutral" variant="ghost" @click="panel.experimentalDraft = undefined">
+          Discard edits
+        </UButton>
         <UButton size="sm" color="neutral" variant="outline" @click="draft = '{}'">
           Clear draft
         </UButton>
@@ -90,5 +106,5 @@ function send(): void {
         </UButton>
       </div>
     </div>
-  </details>
+  </PanelDisclosure>
 </template>

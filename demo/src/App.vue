@@ -146,12 +146,12 @@ let previousGalleryChange = 0;
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 
 const effectiveAccent = computed(() =>
-  useMediaColors.value && mediaPrimary.value
+  showMedia.value && useMediaColors.value && mediaPrimary.value
     ? mediaPrimary.value
     : accentColor.value,
 );
 const effectiveGlow = computed(() =>
-  useMediaColors.value && mediaSecondary.value
+  showMedia.value && useMediaColors.value && mediaSecondary.value
     ? mediaSecondary.value
     : glowColor.value,
 );
@@ -183,7 +183,19 @@ const activePath = computed(() => {
   }
 });
 
-const activeUrl = computed(() => toFileUrl(activePath.value));
+const sourceUrl = computed(() => toFileUrl(activePath.value));
+const sourceFailed = ref(false);
+const activeUrl = computed(() => sourceFailed.value ? "" : sourceUrl.value);
+watch([sourceUrl, backgroundSource], () => {
+  sourceFailed.value = false;
+});
+
+function handleSourceError(event: Event): void {
+  const media = event.currentTarget as HTMLImageElement | HTMLVideoElement;
+  if (media.isConnected && media.src === sourceUrl.value) {
+    sourceFailed.value = true;
+  }
+}
 const isVideoBackground = computed(
   () =>
     backgroundSource.value === "video" ||
@@ -210,8 +222,8 @@ const canShuffleSource = computed(() => {
   if (typeof globalThis.wallpaperRequestRandomFileForProperty !== "function")
     return false;
   return backgroundSource.value === "randomimage"
-    ? randomImageDirectory.value !== ""
-    : randomVideoDirectory.value !== "";
+    ? randomImage.value !== ""
+    : randomVideo.value !== "";
 });
 const canAdvanceGallery = computed(() => {
   const files =
@@ -236,11 +248,6 @@ const wallpaperStyle = computed<CSSProperties>(() => ({
     `radial-gradient(circle at 78% 72%, ${effectiveGlow.value}30, transparent 42%)`,
     `linear-gradient(145deg, ${backgroundColor.value}, #03050c 72%)`,
   ].join(", "),
-}));
-const imageStyle = computed<CSSProperties>(() => ({
-  backgroundImage: activeUrl.value
-    ? `url(${JSON.stringify(activeUrl.value)})`
-    : undefined,
 }));
 const mediaCardStyle = computed<CSSProperties>(() => ({
   "--card-primary": mediaPrimary.value || effectiveAccent.value,
@@ -297,9 +304,13 @@ function updateDirectoryFiles(
 ): void {
   const target = getDirectoryFilesTarget(propertyName);
   if (!target) return;
-  target.value = [...new Set([...target.value, ...changedFiles])].sort();
-  if (propertyName === backgroundSource.value)
+  // The host sends files in folder order. Sorting opaque blob URLs shuffles them.
+  const wasEmpty = target.value.length === 0;
+  target.value = [...new Set([...target.value, ...changedFiles])];
+  if (propertyName === backgroundSource.value) {
     galleryIndex.value %= Math.max(1, target.value.length);
+    if (wasEmpty) previousGalleryChange = performance.now();
+  }
 }
 
 function removeDirectoryFiles(
@@ -678,6 +689,10 @@ function drawVisualizer(
 }
 
 function smoothAudioFrame(): void {
+  // The host stops callbacks entirely when audio recording is turned off.
+  if (previousAudioCallbackTime !== undefined && performance.now() - previousAudioCallbackTime > 500) {
+    clearPrismSparks(true);
+  }
   for (let index = 0; index < 128; index++) {
     const current = smoothedAudio[index] ?? 0;
     smoothedAudio[index] = current + ((rawAudio[index] ?? 0) - current) * 0.18;
@@ -1124,11 +1139,15 @@ onBeforeUnmount(() => {
       :paused="paused"
       :fps-limit="fpsLimit"
     />
-    <div
+    <img
       v-if="isImageBackground"
+      :key="activeUrl"
       class="source-layer source-image"
-      :style="imageStyle"
+      :src="activeUrl"
+      alt=""
+      draggable="false"
       aria-hidden="true"
+      @error="handleSourceError"
     />
     <video
       v-if="isVideoBackground && activeUrl"
@@ -1138,11 +1157,15 @@ onBeforeUnmount(() => {
       :src="activeUrl"
       muted
       loop
-      autoplay
+      :autoplay="!paused"
       playsinline
       inert
       aria-hidden="true"
+      @error="handleSourceError"
     />
+    <p v-if="showDebugInfo && sourceFailed" class="source-error system-pill" role="status">
+      Couldn’t load the background. Choose another file or check its format.
+    </p>
     <div
       class="source-scrim"
       :class="{ 'is-generated': usesGeneratedBackground }"
@@ -1195,6 +1218,7 @@ onBeforeUnmount(() => {
 
     <SourceFooter
       v-if="isRandomSource || isGallerySource"
+      :class="{ 'is-preview': showDebugInfo }"
       :random-source="isRandomSource"
       :gallery-source="isGallerySource"
       :can-shuffle="canShuffleSource"

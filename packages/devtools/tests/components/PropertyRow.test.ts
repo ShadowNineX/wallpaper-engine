@@ -92,7 +92,7 @@ describe('propertyRow', () => {
   it('renders an unlabeled divider without an editable control', async () => {
     const { PropertyRow } = await loadPropertyRow();
     const wrapper = mount(PropertyRow, { props: { propKey: 'separator', def: { type: 'divider' } } });
-    expect(wrapper.get('hr').attributes('aria-label')).toBeUndefined();
+    expect(wrapper.get('[role="separator"]').attributes('aria-label')).toBeUndefined();
     expect(wrapper.text()).toBe('');
     expect(wrapper.find('article, input, button, label, [role="slider"]').exists()).toBe(false);
     wrapper.unmount();
@@ -105,7 +105,7 @@ describe('propertyRow', () => {
       props: { propKey: 'separator', def: { type: 'divider', text: 'ui_separator' } },
     });
     expect(wrapper.text()).toBe('More options');
-    expect(wrapper.get('hr').attributes('aria-label')).toBe('More options');
+    expect(wrapper.get('[role="separator"]').attributes('aria-label')).toBe('More options');
     expect(wrapper.find('input, button').exists()).toBe(false);
     wrapper.unmount();
   });
@@ -339,6 +339,7 @@ describe('propertyRow', () => {
     await flushPromises();
 
     expect(pickDevDirectoryMock).toHaveBeenCalledWith('image', undefined);
+    expect(wrapper.get('[role="status"]').text()).toContain('1 file available');
     expect(applyUserProperties).toHaveBeenCalledWith({
       random: { value: 'Random' },
     });

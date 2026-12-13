@@ -12,9 +12,53 @@ beforeEach(() => {
 afterEach(() => {
   delete window.__WE_DEVTOOLS_CONFIG__;
   vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('audioTab', () => {
+  it('skips spectrum paints outside the scroll area and redraws on return', async () => {
+    let setVisible: (visible: boolean) => void;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) {
+        setVisible = visible => callback(
+          [{ time: 1, isIntersecting: visible } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+      }
+
+      observe() {}
+      disconnect() {}
+    });
+    const [{ default: AudioTab }, { audioState, lastFrame }, { useDevtoolsStore }] = await Promise.all([
+      import('../../src/tabs/AudioTab.vue'),
+      import('../../src/audio'),
+      import('../../src/store'),
+    ]);
+    useDevtoolsStore().listenerCounts.audio = 1;
+    audioState.mode = 'random';
+    const clearRect = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      clearRect,
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    } as unknown as CanvasRenderingContext2D);
+    const wrapper = mount(AudioTab);
+    await wrapper.vm.$nextTick();
+    expect(clearRect).toHaveBeenCalled();
+    clearRect.mockClear();
+    setVisible!(false);
+    await wrapper.vm.$nextTick();
+    lastFrame.value = [0.25];
+    await wrapper.vm.$nextTick();
+    expect(clearRect).not.toHaveBeenCalled();
+    setVisible!(true);
+    await wrapper.vm.$nextTick();
+    expect(clearRect).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
   it('selects simulation modes with Nuxt buttons and streams spectrum frames', async () => {
     const [{ default: AudioTab }, { installGlobals }, { useDevtoolsStore }] = await Promise.all([
       import('../../src/tabs/AudioTab.vue'),

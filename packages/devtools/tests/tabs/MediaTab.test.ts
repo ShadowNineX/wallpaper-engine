@@ -93,6 +93,54 @@ afterEach(() => {
 });
 
 describe('mediaTab', () => {
+  it('uses labeled playback icons and sends one state per click without stacking success toasts', async () => {
+    const [{ default: MediaTab }, { listenerFns, useDevtoolsStore }, media] = await Promise.all([
+      import('../../src/tabs/MediaTab.vue'),
+      import('../../src/store'),
+      import('../../src/media'),
+    ]);
+    const playback = vi.fn();
+    listenerFns.mediaPlayback.push(playback);
+    useDevtoolsStore().mediaActive = true;
+    const wrapper = mount(MediaTab);
+    const buttons = wrapper.get('[aria-label="Media playback state"]').findAll('button');
+    expect(buttons.map(b => b.text())).toEqual(['Playing', 'Paused', 'Stopped']);
+    for (const button of buttons) {
+      expect(button.get('svg').attributes('aria-hidden')).toBe('true');
+      await button.trigger('click');
+      expect(button.attributes('aria-pressed')).toBe('true');
+      expect(buttons.filter(b => b.attributes('aria-pressed') === 'true')).toHaveLength(1);
+    }
+    expect(playback.mock.calls).toEqual([
+      [{ state: media.MEDIA_PLAYBACK_PLAYING }],
+      [{ state: media.MEDIA_PLAYBACK_PAUSED }],
+      [{ state: media.MEDIA_PLAYBACK_STOPPED }],
+    ]);
+    expect(messages).toEqual([]);
+    listenerFns.mediaPlayback.length = 0;
+    await buttons[0]!.trigger('click');
+    expect(messages).toContain('No media playback listener registered.');
+    wrapper.unmount();
+  });
+
+  it('allows a position with an unknown duration and clamps it once the length is known', async () => {
+    const [{ default: MediaTab }, { useDevtoolsStore }, { default: UInputNumber }] = await Promise.all([
+      import('../../src/tabs/MediaTab.vue'),
+      import('../../src/store'),
+      import('@nuxt/ui/components/InputNumber.vue'),
+    ]);
+    const wrapper = mount(MediaTab);
+    const [position, duration] = wrapper.findAllComponents(UInputNumber);
+    duration!.vm.$emit('update:modelValue', 0);
+    await flushPromises();
+    expect(useDevtoolsStore().mediaTimeline).toEqual({ position: 30, duration: 0 });
+    position!.vm.$emit('update:modelValue', 210);
+    expect(useDevtoolsStore().mediaTimeline.position).toBe(210);
+    duration!.vm.$emit('update:modelValue', 120);
+    expect(useDevtoolsStore().mediaTimeline).toEqual({ position: 120, duration: 120 });
+    wrapper.unmount();
+  });
+
   it('associates the media integration label with the named switch', async () => {
     const [{ default: MediaTab }, { listenerFns }] = await Promise.all([
       import('../../src/tabs/MediaTab.vue'),
@@ -246,6 +294,7 @@ describe('mediaTab', () => {
       wrapper.get('label[for="media-thumbnail-input"]').text(),
     ).toBe('Artwork image');
     expect(wrapper.get('#media-thumbnail-input').attributes('type')).toBe('file');
+    await wrapper.findAll('button').find(button => button.text() === 'Adjust extracted palette')!.trigger('click');
     expect(wrapper.get('label[for="thumb-primaryColor"]').text()).toBe(
       'Primary',
     );
@@ -379,6 +428,7 @@ describe('mediaTab', () => {
       import('../../src/store'),
     ]);
     const oldPalette = [deferred<{ hex: string; isDark: boolean }>(), deferred<{ hex: string; isDark: boolean }>(), deferred<{ hex: string; isDark: boolean }>()];
+    const originalThumbnail = useDevtoolsStore().mediaThumb.thumbnail;
     const newPalette = [deferred<{ hex: string; isDark: boolean }>(), deferred<{ hex: string; isDark: boolean }>(), deferred<{ hex: string; isDark: boolean }>()];
     const destroyOld = vi.fn();
     const destroyNew = vi.fn();
@@ -425,9 +475,10 @@ describe('mediaTab', () => {
     await flushPromises();
 
     expect(useDevtoolsStore().mediaThumb).toMatchObject({
-      thumbnail: 'data:image/png;base64,new',
+      thumbnail: originalThumbnail,
       primaryColor: '#202020',
     });
+    expect(currentWrapper.get('[data-media-enabled]').attributes('disabled')).toBeDefined();
     expect(destroyOld).toHaveBeenCalledOnce();
     expect(messages).toEqual([]);
     expect(warn).not.toHaveBeenCalled();
@@ -438,6 +489,7 @@ describe('mediaTab', () => {
     await flushPromises();
 
     expect(useDevtoolsStore().mediaThumb).toMatchObject({
+      thumbnail: 'data:image/png;base64,new',
       primaryColor: '#222222',
       secondaryColor: '#333333',
       tertiaryColor: '#444444',

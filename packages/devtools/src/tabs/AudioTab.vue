@@ -2,6 +2,7 @@
 import type { Component } from 'vue';
 import type { AudioMode, AudioSettings } from '../audio';
 import UButton from '@nuxt/ui/components/Button.vue';
+import { useElementVisibility } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { computed, shallowRef, watchPostEffect } from 'vue';
 import ArrowsLeftRight from '~icons/ph/arrows-left-right-duotone';
@@ -12,16 +13,21 @@ import AudioLines from '~icons/ph/waveform-duotone';
 import WaveformSlash from '~icons/ph/waveform-slash-duotone';
 import {
   AUDIO_MODE_LABELS,
+  audioDelivery,
   audioSettings,
   audioState,
   lastFrame,
   setAudioMode,
 } from '../audio';
+import BoolPropertyControl from '../components/BoolPropertyControl.vue';
 import CallbackStatus from '../components/CallbackStatus.vue';
 import RangeSlider from '../components/RangeSlider.vue';
+import { cfg, propDefs, tr } from '../config';
 import { useDevtoolsStore } from '../store';
 
-const { general, listenerCounts } = storeToRefs(useDevtoolsStore());
+const store = useDevtoolsStore();
+const { listenerCounts } = storeToRefs(store);
+const recording = cfg.supportsAudioProcessing !== false && propDefs.audioprocessing?.type === 'bool' ? propDefs.audioprocessing : undefined;
 const modes: Array<{
   value: AudioMode;
   description: string;
@@ -179,11 +185,20 @@ const activeModeDescription = computed(
   () => modes.find(mode => mode.value === audioState.mode)?.description ?? '',
 );
 const audioListenerLabel = computed(() => `${listenerCounts.value.audio} registered audio ${listenerCounts.value.audio === 1 ? 'listener' : 'listeners'}`);
-const spectrumCanRender = computed(
-  () => audioState.mode !== 'off' && listenerCounts.value.audio > 0 && !general.value.paused,
-);
+const delivery = computed(() => audioDelivery(store));
+const spectrumCanRender = computed(() => delivery.value === 'live' || delivery.value === 'silence');
 const spectrumStatus = computed(() => {
-  if (audioState.mode === 'off') {
+  if (delivery.value === 'blocked') {
+    return {
+      label: 'Recording off',
+      description: recording
+        ? 'Enable audio recording to send the selected signal.'
+        : 'Audio processing is disabled in the plugin configuration.',
+      tone: 'text-amber-300',
+      dot: 'bg-amber-300',
+    };
+  }
+  if (delivery.value === 'off') {
     return {
       label: 'Stopped',
       description: 'Callbacks are stopped. Choose a mode to begin.',
@@ -191,7 +206,7 @@ const spectrumStatus = computed(() => {
       dot: 'bg-we-faint',
     };
   }
-  if (listenerCounts.value.audio === 0) {
+  if (delivery.value === 'waiting') {
     return {
       label: 'Waiting',
       description: 'No audio listener is registered.',
@@ -199,15 +214,15 @@ const spectrumStatus = computed(() => {
       dot: 'bg-amber-300',
     };
   }
-  if (general.value.paused) {
+  if (delivery.value === 'paused') {
     return {
       label: 'Paused',
-      description: 'Resume the wallpaper to continue audio callbacks.',
+      description: 'Choose Running in Runtime to resume the signal.',
       tone: 'text-amber-300',
       dot: 'bg-amber-300',
     };
   }
-  if (audioState.mode === 'silence') {
+  if (delivery.value === 'silence') {
     return {
       label: 'Silence',
       description: `Sending a zeroed spectrum to ${audioListenerLabel.value}.`,
@@ -244,6 +259,7 @@ function formatAudioSetting(control: AudioControl): string {
 }
 
 const canvas = shallowRef<HTMLCanvasElement | null>(null);
+const spectrumVisible = useElementVisibility(canvas, { initialValue: true });
 
 interface ChannelStyle {
   sampleOffset: number;
@@ -335,6 +351,8 @@ function renderSpectrum(
 }
 
 watchPostEffect(() => {
+  if (!spectrumVisible.value)
+    return;
   const target = canvas.value;
   const context = target?.getContext('2d');
   if (target && context) {
@@ -342,7 +360,7 @@ watchPostEffect(() => {
       context,
       target.width,
       target.height,
-      lastFrame.value,
+      spectrumCanRender.value ? lastFrame.value : [],
       spectrumCanRender.value,
     );
   }
@@ -358,7 +376,7 @@ watchPostEffect(() => {
             Audio simulation
           </h2>
           <p class="we-card-description text-pretty">
-            Preview 128-sample stereo spectrum frames generated at about 30 Hz.
+            Sends synthetic stereo samples to the wallpaper. No microphone access or sound playback.
           </p>
         </div>
         <CallbackStatus
@@ -368,7 +386,11 @@ watchPostEffect(() => {
         />
       </div>
 
-      <div class="mb-4 overflow-hidden rounded-lg border border-we-border bg-we-surface">
+      <div v-if="recording" class="mb-3 flex items-center justify-between gap-3">
+        <label for="audioprocessing" class="we-field-label cursor-pointer">{{ tr(recording.text) }}</label>
+        <BoolPropertyControl prop-key="audioprocessing" :def="recording" />
+      </div>
+      <div class="mb-3 overflow-hidden rounded-lg border border-we-border bg-we-surface">
         <canvas
           ref="canvas"
           width="392"
@@ -380,7 +402,7 @@ watchPostEffect(() => {
         <output
           id="we-audio-spectrum-status"
           aria-live="polite"
-          class="flex min-w-0 items-center gap-2 border-t border-we-border/70 px-2.5 py-2 text-[10px] leading-4"
+          class="flex min-w-0 items-center gap-2 border-t border-we-border/70 px-3 py-2 text-[11px] leading-4"
         >
           <span
             class="size-1.5 shrink-0 rounded-full"
@@ -390,33 +412,35 @@ watchPostEffect(() => {
           <span class="shrink-0 font-semibold" :class="spectrumStatus.tone">
             {{ spectrumStatus.label }}
           </span>
-          <span class="truncate text-we-faint">
+          <span class="text-we-muted">
             {{ spectrumStatus.description }}
           </span>
         </output>
       </div>
 
       <div
-        class="we-audio-modes grid w-full rounded-xl border border-we-border bg-we-surface p-1"
+        class="we-segments we-audio-modes"
+        role="group"
         aria-label="Audio processing mode"
       >
         <UButton
           v-for="mode in modes"
           :key="mode.value"
           type="button"
-          color="primary"
+          color="neutral"
           :variant="audioState.mode === mode.value ? 'soft' : 'ghost'"
           :aria-pressed="audioState.mode === mode.value"
-          class="h-10 min-w-0 justify-center gap-1.5 whitespace-nowrap px-2 text-[11px] transition-[background-color,color,box-shadow]"
+          class="min-h-10 gap-1.5 text-[11px]"
           :title="mode.description"
-          @click="setAudioMode(mode.value, general)"
+          :disabled="!recording"
+          @click="setAudioMode(mode.value, store)"
         >
           <component
             :is="mode.icon"
             class="size-3.5 shrink-0"
             aria-hidden="true"
           />
-          <span class="truncate font-medium leading-4">
+          <span class="font-medium leading-4">
             {{ AUDIO_MODE_LABELS[mode.value] }}
           </span>
         </UButton>

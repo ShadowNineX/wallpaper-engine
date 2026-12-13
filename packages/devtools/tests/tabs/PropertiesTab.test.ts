@@ -21,6 +21,26 @@ afterEach(() => {
 });
 
 describe('propertiesTab', () => {
+  it('explains direct switch dependencies without promising compound conditions', async () => {
+    window.__WE_DEVTOOLS_CONFIG__ = {
+      properties: {
+        clock: { type: 'bool', text: 'Show clock', value: false },
+        seconds: { type: 'bool', text: 'Seconds', value: false, condition: 'clock.value == true' },
+        date: { type: 'bool', text: 'Date', value: false, condition: 'clock.value' },
+        extra: { type: 'bool', text: 'Extra', value: false, condition: 'clock.value && date.value' },
+      },
+      localization: {},
+    };
+    const { default: PropertiesTab } = await import('../../src/tabs/PropertiesTab.vue');
+    const wrapper = mount(PropertiesTab);
+    expect(wrapper.get('[title="clock · bool"]').text()).toContain('Shows Seconds and Date when enabled.');
+    expect(wrapper.find('#seconds').exists()).toBe(false);
+    await wrapper.get('#clock').trigger('click');
+    expect(wrapper.find('#seconds').exists()).toBe(true);
+    expect(wrapper.find('#extra').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('renders the native default divider between built-in and custom controls without delivering a value', async () => {
     const [{ default: PropertiesTab }, { listenerFns, useDevtoolsStore }] = await Promise.all([
       import('../../src/tabs/PropertiesTab.vue'),
@@ -32,7 +52,7 @@ describe('propertiesTab', () => {
     const wrapper = mount(PropertiesTab);
     try {
       const divider = wrapper.get('[data-property-divider="_d0"]');
-      expect(divider.get('hr').element.tagName).toBe('HR');
+      expect(divider.find('[role="separator"]').exists()).toBe(true);
       expect(divider.element.previousElementSibling?.getAttribute('title')).toBe('wec_e · bool');
       expect(divider.element.nextElementSibling?.getAttribute('title')).toBe('first · bool');
       expect(store.currentValues).not.toHaveProperty('_d0');
@@ -77,13 +97,14 @@ describe('propertiesTab', () => {
     expect(outside.element.previousElementSibling?.getAttribute('title')).toBe('before · textinput');
     expect(outside.element.nextElementSibling?.getAttribute('title')).toBe('after · textinput');
     const group = wrapper.get('[data-property-group="appearance"]');
+    await group.get('button[aria-expanded]').trigger('click');
     expect(group.find('[data-property-divider="conditional"]').exists()).toBe(false);
     expect(group.text()).toContain('Last in group');
 
     store.currentValues.enabled = { value: true };
     await nextTick();
     const divider = group.get('[data-property-divider="conditional"]');
-    expect(divider.get('hr').element.tagName).toBe('HR');
+    expect(divider.get('[role="separator"]').attributes('aria-label')).toBe('Advanced options');
     expect(divider.element.previousElementSibling?.getAttribute('title')).toBe('first · textinput');
     expect(divider.element.nextElementSibling?.getAttribute('title')).toBe('last · textinput');
     store.deliverAllProperties(false);
@@ -190,7 +211,7 @@ describe('propertiesTab', () => {
     expect(wrapper.text()).toContain('Reset defaults');
   });
 
-  it('renders group boundaries as animated, initially closed sections', async () => {
+  it('mounts each group’s controls only when the group is expanded', async () => {
     window.__WE_DEVTOOLS_CONFIG__ = {
       properties: {
         speed: {
@@ -239,35 +260,31 @@ describe('propertiesTab', () => {
 
     const appearance = wrapper.get('[data-property-group="appearance"]');
     const advanced = wrapper.get('[data-property-group="advanced"]');
-    const appearanceToggle = appearance.get('[data-property-group-toggle]');
-    const advancedToggle = advanced.get('[data-property-group-toggle]');
-    const appearanceContent = appearance.get(
-      '[data-property-group-content="appearance"]',
-    );
+    const appearanceToggle = appearance.get('button[aria-expanded]');
+    const advancedToggle = advanced.get('button[aria-expanded]');
     expect(appearanceToggle.attributes('aria-expanded')).toBe('false');
     expect(advancedToggle.attributes('aria-expanded')).toBe('false');
-    expect(appearanceContent.attributes('aria-hidden')).toBe('true');
-    expect(appearanceContent.attributes()).toHaveProperty('inert');
+    expect(appearance.find('article').exists()).toBe(false);
+    expect(advanced.find('article').exists()).toBe(false);
     expect(appearanceToggle.text()).toBe('Appearance');
     expect(advancedToggle.text()).toBe('Advanced');
+    await appearanceToggle.trigger('click');
+    expect(appearanceToggle.attributes('aria-expanded')).toBe('true');
+    expect(appearance.find(`[id="${appearanceToggle.attributes('aria-controls')}"]`).exists()).toBe(true);
+    expect(advancedToggle.attributes('aria-expanded')).toBe('false');
     expect(appearance.findAll('article').map(row => row.text())).toEqual([
       expect.stringContaining('Color'),
       expect.stringContaining('Enabled'),
     ]);
+    await advancedToggle.trigger('click');
     expect(advanced.findAll('article').map(row => row.text())).toEqual([
       expect.stringContaining('Speed'),
     ]);
 
     await appearanceToggle.trigger('click');
-    expect(appearanceToggle.attributes('aria-expanded')).toBe('true');
-    expect(appearanceContent.attributes('aria-hidden')).toBe('false');
-    expect(appearanceContent.attributes()).not.toHaveProperty('inert');
-    expect(advancedToggle.attributes('aria-expanded')).toBe('false');
-
-    await appearanceToggle.trigger('click');
     expect(appearanceToggle.attributes('aria-expanded')).toBe('false');
-    expect(appearanceContent.attributes('aria-hidden')).toBe('true');
-    expect(appearanceContent.attributes()).toHaveProperty('inert');
+    expect(appearance.find('article').exists()).toBe(false);
+    expect(advancedToggle.attributes('aria-expanded')).toBe('true');
   });
 
   it('renders and delivers built-in controls without custom properties', async () => {
@@ -404,12 +421,14 @@ describe('propertiesTab', () => {
     expect(wrapper.find('[data-property-group="optional"]').exists()).toBe(false);
     expect(wrapper.find('[data-property-divider="separator"]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Secret');
+    await wrapper.get('[data-property-group="following"] button').trigger('click');
     expect(wrapper.get('[data-property-group="following"]').text()).toContain('Visible');
 
     store.currentValues.enabled = { value: true };
     await nextTick();
 
+    await wrapper.get('[data-property-group="optional"] button').trigger('click');
     expect(wrapper.get('[data-property-group="optional"]').text()).toContain('Secret');
-    expect(wrapper.get('[data-property-group="optional"] [data-property-divider="separator"] hr').element.tagName).toBe('HR');
+    expect(wrapper.find('[data-property-group="optional"] [data-property-divider="separator"] [role="separator"]').exists()).toBe(true);
   });
 });

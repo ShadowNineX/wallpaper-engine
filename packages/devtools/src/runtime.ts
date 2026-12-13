@@ -1,9 +1,11 @@
 import type { Command, DockPlacement } from './bridge/protocol';
 import { createPinia, disposePinia, getActivePinia, setActivePinia } from 'pinia';
+import slidersIcon from '~icons/ph/sliders-horizontal-duotone?raw';
 import { createBackend } from './bridge/backend';
 import { ReadyValidator } from './bridge/connection';
 import { BRIDGE_SOURCE, BRIDGE_VERSION } from './bridge/protocol';
 import { releaseDevFiles } from './dev-files';
+import { installPreviewEffects } from './preview';
 
 const RUNTIME_KEY = Symbol.for('wallpaper-engine.devtools.runtime');
 type RuntimeWindow = Window & { [RUNTIME_KEY]?: { host: HTMLElement; dispose: () => void } };
@@ -92,14 +94,26 @@ export function startRuntime(): () => void {
   const style = document.createElement('style');
   style.textContent = `
     :host { color-scheme: dark; }
-    .pane { position:fixed; display:flex; overflow:hidden; transform-origin:0 0; pointer-events:auto; background:#181c22; border-radius:12px; box-shadow:0 12px 36px #03071266; }
+    .pane { position:fixed; z-index:1; display:flex; overflow:hidden; transform-origin:0 0; pointer-events:auto; background:#181c22; border-radius:12px; box-shadow:0 12px 36px #03071266; }
     iframe { display:block; width:100%; height:100%; border:0; }
-    button { font:500 12px/1.4 system-ui,sans-serif; color:#edf1f9; background:#181c22; border:1px solid #444b57; cursor:pointer; }
-    button:focus-visible { outline:2px solid #6c92f6; outline-offset:3px; }
-    .launcher { position:fixed; right:16px; bottom:16px; display:flex; align-items:center; gap:8px; min-height:34px; padding:0 12px; border-radius:999px; pointer-events:auto; box-shadow:0 8px 28px #03071266; user-select:none; }
+    button { cursor:pointer; border:0; }
+    button:focus-visible { outline:2px solid #93c5fd; outline-offset:-2px; }
+    .launcher {
+      position:fixed; right:16px; bottom:16px; display:flex; align-items:center;
+      gap:8px; min-height:36px; padding:0 14px 0 11px; border-radius:999px;
+      font:600 12px/1.25 system-ui,sans-serif; color:#f1f5fb;
+      background:#101725ed; backdrop-filter:blur(14px);
+      box-shadow:inset 0 0 0 1px #dbeafe26, 0 3px 12px #02061747;
+      pointer-events:auto; user-select:none; touch-action:none;
+    }
+    .launcher svg { display:block; width:17px; height:17px; color:#93c5fd; }
+    .launcher:hover { background:#1b2b42; }
+    .launcher:active { background:#213756; }
     .launcher[data-dragging=true] { cursor:grabbing; }
-    .status { width:7px; height:7px; border-radius:999px; background:#79d2a6; box-shadow:0 0 0 3px #79d2a622; }
-    .resize { position:absolute; z-index:1; padding:0; border:0; background:transparent; }
+    @media (pointer:coarse) { .launcher { min-height:44px; } }
+    @media (prefers-reduced-motion:no-preference) { .launcher { transition:background-color 130ms ease; } }
+    @media (forced-colors:active) { .launcher { border:1px solid ButtonText; } }
+    .resize { position:absolute; z-index:1; padding:0; border:0; background:transparent; touch-action:none; }
     .resize:hover,.resize:focus-visible { background:#6c92f655; }
   `;
   shadow.appendChild(style);
@@ -121,7 +135,7 @@ export function startRuntime(): () => void {
   const launcher = document.createElement('button');
   launcher.className = 'launcher';
   launcher.type = 'button';
-  launcher.innerHTML = '<span class="status" aria-hidden="true"></span><span>WE Devtools</span>';
+  launcher.innerHTML = `<span aria-hidden="true">${slidersIcon}</span><span>WE Devtools</span>`;
   launcher.setAttribute('aria-label', 'Open devtools');
   shadow.append(pane, launcher);
   const storageKey = `we-devtools:${window.location.pathname}`;
@@ -133,8 +147,12 @@ export function startRuntime(): () => void {
   let closed = readSetting(`${storageKey}:open`) !== 'open';
   let panelTargetOpen = !closed;
   let disposed = false;
-  let width = 440;
-  let height = 420;
+  const savedDimension = (name: string, minimum: number, fallback: number) => {
+    const value = Number(readSetting(`${storageKey}:${name}`));
+    return Number.isFinite(value) && value >= minimum ? value : fallback;
+  };
+  let width = savedDimension('width', 320, 440);
+  let height = savedDimension('height', 240, 420);
   let floating = readPoint(`${storageKey}:floating`);
   let island = readPoint(`${storageKey}:island`);
   const sessions = new Map<Window, () => void>();
@@ -156,21 +174,19 @@ export function startRuntime(): () => void {
 
   function layout(): void {
     const right = placement === 'right';
-    const floatingPane = placement === 'floating';
-    if (floatingPane) {
-      width = Math.min(Math.max(320, width), window.innerWidth);
-      height = Math.min(Math.max(240, height), window.innerHeight);
-      floating = clampPoint(floating ?? { left: window.innerWidth - width, top: 0 }, width, height);
-    }
+    // Fit temporary viewports without overwriting the user's preferred geometry.
+    const visibleWidth = Math.min(width, window.innerWidth);
+    const visibleHeight = Math.min(height, window.innerHeight);
     let paneGeometry: Partial<CSSStyleDeclaration>;
-    if (floatingPane) {
-      paneGeometry = { right: 'auto', bottom: 'auto', left: `${floating!.left}px`, top: `${floating!.top}px`, width: `${width}px`, height: `${height}px` };
+    if (placement === 'floating') {
+      const position = clampPoint(floating ?? { left: window.innerWidth - visibleWidth, top: 0 }, visibleWidth, visibleHeight);
+      paneGeometry = { right: 'auto', bottom: 'auto', left: `${position.left}px`, top: `${position.top}px`, width: `${visibleWidth}px`, height: `${visibleHeight}px` };
     }
     else if (right) {
-      paneGeometry = { right: '0', bottom: '0', left: 'auto', top: '0', width: `${Math.min(width, window.innerWidth)}px`, height: '100%' };
+      paneGeometry = { right: '0', bottom: '0', left: 'auto', top: '0', width: `${visibleWidth}px`, height: '100%' };
     }
     else {
-      paneGeometry = { right: '0', bottom: '0', left: '0', top: 'auto', width: '100%', height: `${Math.min(height, window.innerHeight)}px` };
+      paneGeometry = { right: '0', bottom: '0', left: '0', top: 'auto', width: '100%', height: `${visibleHeight}px` };
     }
     Object.assign(pane.style, paneGeometry, {
       display: closed || detached ? 'none' : 'flex',
@@ -186,6 +202,8 @@ export function startRuntime(): () => void {
     else if (panelTargetOpen)
       launcherLabel = 'Hide devtools';
     launcher.setAttribute('aria-label', launcherLabel);
+    launcher.setAttribute('aria-expanded', String(panelTargetOpen && !detached));
+    launcher.title = detached ? launcherLabel : `${launcherLabel} · Drag to move`;
   }
 
   function clampPoint(point: Point, paneWidth: number, paneHeight: number): Point {
@@ -195,8 +213,10 @@ export function startRuntime(): () => void {
     };
   }
 
-  function saveFloating(): void {
-    if (floating)
+  function saveGeometry(): void {
+    writeSetting(`${storageKey}:width`, String(width));
+    writeSetting(`${storageKey}:height`, String(height));
+    if (placement === 'floating' && floating)
       writeSetting(`${storageKey}:floating`, JSON.stringify(floating));
   }
 
@@ -328,7 +348,6 @@ export function startRuntime(): () => void {
     suppressIslandClick = true;
     launcher.dataset.dragging = 'true';
     island = clampPoint({ left: islandDragging.point.left + x, top: islandDragging.point.top + y }, launcher.offsetWidth, launcher.offsetHeight);
-    writeSetting(`${storageKey}:island`, JSON.stringify(island));
     layout();
   });
   const stopIslandDrag = (event: PointerEvent) => {
@@ -336,11 +355,14 @@ export function startRuntime(): () => void {
       return;
     islandDragging = undefined;
     launcher.dataset.dragging = 'false';
+    if (island)
+      writeSetting(`${storageKey}:island`, JSON.stringify(island));
     if (event.type === 'pointercancel')
       suppressIslandClick = false;
   };
   launcher.addEventListener('pointerup', stopIslandDrag);
   launcher.addEventListener('pointercancel', stopIslandDrag);
+  launcher.addEventListener('lostpointercapture', stopIslandDrag);
   launcher.addEventListener('click', () => {
     if (suppressIslandClick) {
       suppressIslandClick = false;
@@ -378,42 +400,36 @@ export function startRuntime(): () => void {
     layout();
   });
 
-  let paneDrag: { grabX: number; grabY: number } | undefined;
+  let dragOrigin: Point | undefined;
   function handlePaneDrag(command: Extract<Command, { type: 'shell-drag' }>): void {
     if (command.phase === 'end') {
-      paneDrag = undefined;
+      if (dragOrigin)
+        saveGeometry();
+      dragOrigin = undefined;
       return;
     }
     if (command.phase === 'start') {
       const rect = pane.getBoundingClientRect();
+      if (placement === 'right')
+        height = Math.max(600, height);
+      // A bottom dock can be much wider than the floating pane. Keep the
+      // pointer over its header, even when grabbed near the far edge.
+      dragOrigin = clampPoint({
+        left: rect.left + Math.max(0, command.x - (width - 24)),
+        top: rect.top,
+      }, width, height);
       if (placement !== 'floating') {
-        const hostPointer = { left: rect.left + command.x, top: rect.top + command.y };
-        const previousPlacement = placement;
-        width = Math.min(440, window.innerWidth);
-        height = previousPlacement === 'bottom'
-          ? Math.min(height, window.innerHeight)
-          : Math.min(Math.max(600, height), window.innerHeight);
-        const intendedGrab = {
-          left: Math.min(Math.max(0, command.x), Math.max(0, width - 24)),
-          top: Math.min(Math.max(0, command.y), Math.max(0, height - 24)),
-        };
-        floating = clampPoint({ left: hostPointer.left - intendedGrab.left, top: hostPointer.top - intendedGrab.top }, width, height);
         placement = 'floating';
         writeSetting(`${storageKey}:placement`, placement);
-        saveFloating();
-        layout();
         backend.updateShell(placement, detached);
-        paneDrag = { grabX: hostPointer.left - floating.left, grabY: hostPointer.top - floating.top };
-        return;
       }
-      paneDrag = { grabX: command.x, grabY: command.y };
       return;
     }
-    if (!paneDrag || placement !== 'floating')
+    if (!dragOrigin || placement !== 'floating')
       return;
-    const rect = pane.getBoundingClientRect();
-    floating = clampPoint({ left: rect.left + command.x - paneDrag.grabX, top: rect.top + command.y - paneDrag.grabY }, width, height);
-    saveFloating();
+    // Absolute displacement from a single rect is independent of bridge lag
+    // and of how many intermediate pointer events the frontend coalesced.
+    floating = clampPoint({ left: dragOrigin.left + command.x, top: dragOrigin.top + command.y }, width, height);
     layout();
   }
 
@@ -456,53 +472,68 @@ export function startRuntime(): () => void {
     }
   }, 500);
 
-  let dragging = false;
-  function resizeDock(event: PointerEvent): void {
-    if (!dragging)
-      return;
+  interface ResizeOrigin { width: number; height: number; point: Point }
+  let resizeStart: (ResizeOrigin & { id: number; x: number; y: number }) | undefined;
+  function resizeOrigin(): ResizeOrigin {
+    const rect = pane.getBoundingClientRect();
+    return {
+      width: Math.min(width, window.innerWidth),
+      height: Math.min(height, window.innerHeight),
+      point: { left: rect.left, top: rect.top },
+    };
+  }
+  function resizeBy(origin: ResizeOrigin, dx: number, dy: number): void {
     if (placement === 'floating') {
-      const point = floating ?? { left: 0, top: 0 };
-      width = Math.max(Math.min(320, window.innerWidth), event.clientX - point.left);
-      height = Math.max(Math.min(240, window.innerHeight), event.clientY - point.top);
+      floating = origin.point;
+      width = Math.max(320, Math.min(window.innerWidth - floating.left, origin.width + dx));
+      height = Math.max(240, Math.min(window.innerHeight - floating.top, origin.height + dy));
     }
     else if (placement === 'right') {
-      width = Math.max(320, window.innerWidth - event.clientX);
+      width = Math.max(320, Math.min(window.innerWidth, origin.width - dx));
     }
     else {
-      height = Math.max(240, window.innerHeight - event.clientY);
+      height = Math.max(240, Math.min(window.innerHeight, origin.height - dy));
     }
     layout();
   }
-  const stopResize = () => {
-    dragging = false;
+  function resizeDock(event: PointerEvent): void {
+    if (resizeStart && resizeStart.id === event.pointerId)
+      resizeBy(resizeStart, event.clientX - resizeStart.x, event.clientY - resizeStart.y);
+  }
+  const stopResize = (event: PointerEvent) => {
+    if (resizeStart?.id === event.pointerId) {
+      resizeStart = undefined;
+      saveGeometry();
+    }
   };
   resize.addEventListener('pointerdown', (event) => {
+    if (resizeStart || event.button !== 0)
+      return;
     event.preventDefault();
-    dragging = true;
+    resizeStart = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      ...resizeOrigin(),
+    };
     resize.setPointerCapture?.(event.pointerId);
   });
+  resize.addEventListener('lostpointercapture', stopResize);
   resize.addEventListener('keydown', (event) => {
     const delta = RESIZE_DELTAS[event.key];
     if (!delta || (placement === 'right' && delta[1] !== 0) || (placement === 'bottom' && delta[0] !== 0))
       return;
     event.preventDefault();
-    if (placement === 'floating') {
-      width = Math.max(Math.min(320, window.innerWidth), width + delta[0]);
-      height = Math.max(Math.min(240, window.innerHeight), height + delta[1]);
-    }
-    else if (placement === 'right') {
-      width = Math.max(320, width - delta[0]);
-    }
-    else {
-      height = Math.max(240, height - delta[1]);
-    }
-    layout();
+    resizeBy(resizeOrigin(), ...delta);
+    saveGeometry();
   });
   window.addEventListener('pointermove', resizeDock);
   window.addEventListener('pointerup', stopResize);
   window.addEventListener('pointercancel', stopResize);
+  const removeEffects = installPreviewEffects(backend.store);
   try {
-    document.body.appendChild(host);
+    // A sibling of body stays upright when the wallpaper is mirrored.
+    document.documentElement.appendChild(host);
     layout();
   }
   catch (error) {
@@ -521,6 +552,7 @@ export function startRuntime(): () => void {
     window.removeEventListener('pointerup', stopResize);
     window.removeEventListener('pointercancel', stopResize);
     cancelPanelMotion();
+    removeEffects();
     backend.dispose();
     for (const disconnect of sessions.values()) disconnect();
     sessions.clear();

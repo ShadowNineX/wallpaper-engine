@@ -1,3 +1,4 @@
+import type { useDevtoolsStore } from './store';
 import { reactive, shallowRef } from 'vue';
 import { listenerFns } from './store';
 
@@ -55,6 +56,20 @@ let lastTickTime: number | undefined;
 export const audioState = reactive({ mode: 'off' as AudioMode });
 /** Last 128-sample frame sent to listeners, updated every tick. */
 export const lastFrame = shallowRef<number[]>([]);
+type AudioHost = Pick<ReturnType<typeof useDevtoolsStore>, 'general' | 'audioRecording' | 'listenerCounts'>;
+
+/** The tab indicator and spectrum always describe the same delivery state. */
+export function audioDelivery(host: AudioHost) {
+  if (!host.audioRecording)
+    return 'blocked';
+  if (audioState.mode === 'off')
+    return 'off';
+  if (!host.listenerCounts.audio)
+    return 'waiting';
+  if (host.general.paused)
+    return 'paused';
+  return audioState.mode === 'silence' ? 'silence' : 'live';
+}
 let remoteMode: ((mode: AudioMode) => void) | undefined;
 
 /** Frontends forward playback commands; only the host owns the timer. */
@@ -158,9 +173,11 @@ function applyOutput(frame: number[]): void {
     frame[index] = (frame[index] ?? 0) * audioSettings.output;
 }
 
-function tick(runtime?: { paused: boolean }): void {
-  if (runtime?.paused || listenerFns.audio.length === 0) {
+function tick(runtime?: AudioHost): void {
+  if ((runtime && (!runtime.audioRecording || runtime.general.paused)) || listenerFns.audio.length === 0) {
     lastTickTime = undefined;
+    if (lastFrame.value.length)
+      lastFrame.value = [];
     return;
   }
   const mode = audioState.mode;
@@ -188,7 +205,7 @@ export function resetAudioSettings(): void {
   Object.assign(audioSettings, DEFAULT_AUDIO_SETTINGS);
 }
 
-export function setAudioMode(mode: AudioMode, runtime?: { paused: boolean }): void {
+export function setAudioMode(mode: AudioMode, runtime?: AudioHost): void {
   if (remoteMode) {
     audioState.mode = mode;
     remoteMode(mode);

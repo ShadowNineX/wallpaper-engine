@@ -94,6 +94,22 @@ export function isConditionVisible(
   }
 }
 
+/** Only describe direct switches. Compound expressions can have other prerequisites. */
+export function enablingSwitch(condition: string): string | undefined {
+  try {
+    const expression = getExpression(condition);
+    if (expression.type === 'reference')
+      return expression.key;
+    if (expression.type === 'binary' && (expression.operator === 'equal' || expression.operator === 'strictEqual')
+      && expression.left.type === 'reference' && expression.right.type === 'literal' && expression.right.value === true) {
+      return expression.left.key;
+    }
+  }
+  catch {
+    // isConditionVisible owns diagnostics for invalid expressions.
+  }
+}
+
 function getExpression(source: string): Expression {
   const cached = parsedExpressions.get(source);
   if (cached)

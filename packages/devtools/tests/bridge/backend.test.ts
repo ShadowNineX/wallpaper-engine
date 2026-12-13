@@ -29,6 +29,33 @@ afterEach(() => {
 });
 
 describe('bridge backend', () => {
+  it('suspends audio when recording is off and resumes the same mode on reset', async () => {
+    vi.resetModules();
+    const { createBackend, executeCommand } = await import('../../src/bridge/backend');
+    const { audioSettings, lastFrame } = await import('../../src/audio');
+    vi.useFakeTimers();
+    const backend = createBackend(createPinia(), () => undefined);
+    try {
+      const audio = vi.fn();
+      window.wallpaperRegisterAudioListener(audio);
+      executeCommand(backend.store, { type: 'audio', mode: 'track', settings: { ...audioSettings } });
+      vi.advanceTimersByTime(34);
+      expect(audio).toHaveBeenCalledOnce();
+      backend.store.currentValues.audioprocessing!.value = false;
+      vi.advanceTimersByTime(100);
+      expect(audio).toHaveBeenCalledOnce();
+      expect(lastFrame.value).toEqual([]);
+      expect(backend.snapshot().audioMode).toBe('track');
+      backend.store.resetPropertiesToDefaults();
+      vi.advanceTimersByTime(34);
+      expect(audio).toHaveBeenCalledTimes(2);
+    }
+    finally {
+      backend.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it('suspends audio delivery while paused and resumes the same generator', async () => {
     vi.resetModules();
     const { createBackend, executeCommand } = await import('../../src/bridge/backend');
@@ -255,7 +282,7 @@ describe('bridge backend', () => {
     expect(snapshot.state.currentValues.artwork).toEqual({ value: 'cover.png' });
     expect(snapshot.state.currentValues.library).toEqual({ value: 'Library' });
     expect(snapshot.state).not.toHaveProperty('directoryFiles');
-    expect(snapshot.state.directorySelections.library).toEqual({ id: 'library-id', path: 'Library' });
+    expect(snapshot.state.directorySelections.library).toEqual({ id: 'library-id', path: 'Library', fileCount: 1 });
     expect(JSON.stringify(snapshot)).not.toContain('blob:private');
     backend.dispose();
   });

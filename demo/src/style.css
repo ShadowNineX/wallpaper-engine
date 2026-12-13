@@ -73,15 +73,21 @@ button {
 }
 
 .source-image {
-  background-position: center;
-  background-size: cover;
-  filter: saturate(1.08) contrast(1.04);
   animation: source-breathe 22s ease-in-out infinite alternate;
 }
 
+.source-image,
 .source-video {
   object-fit: cover;
   filter: saturate(1.08) contrast(1.04);
+}
+
+.source-error {
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
 }
 
 .source-scrim {
@@ -155,6 +161,11 @@ button {
 .footerbar {
   bottom: clamp(calc(22 * var(--ui-unit)), 4vh, calc(48 * var(--ui-unit)));
   justify-content: flex-end;
+}
+
+/* Leave the default development dock and its launcher clear. */
+.footerbar.is-preview {
+  justify-content: flex-start;
 }
 
 .system-cluster,

@@ -40,15 +40,18 @@ standalone devtools development page remains available for working on the UI.
 ## Shell and listener status
 
 The frontend has five tabs: Properties, Runtime, Audio, Media, and Performance.
-A small draggable floating island opens or hides the panel. Drag its header to
-move the panel, or focus the header and use arrow keys. Header buttons dock it on
+The draggable **WE Devtools** button opens the panel. Drag the panel header to
+undock it at the current width, or focus the header and use arrow keys. Header buttons dock it on
 the right or bottom, open a separate window, and hide it. Drag the dock edge or
-focus it and use arrow keys to resize. The island also returns a separate window
+focus it and use arrow keys to resize. The launcher also returns a separate window
 to the wallpaper.
 Closing a separate window restores the dock while retaining simulator state.
 Browsers may require popup permission; a blocked window leaves the dock usable.
 
 Use the arrow keys to navigate the tab list and Tab to enter the selected panel.
+Each tab remembers its scroll position while the panel is open. Switching tabs
+keeps expanded groups and unsent Runtime edits. Scrolling over a focused number
+field leaves its value unchanged.
 Controls wait for a host connection and reconnect automatically if it is lost.
 The panel adapts fields to narrow widths and respects reduced-motion preferences.
 
@@ -64,17 +67,16 @@ first when translating property labels. Read the mode synchronously with
 
 The Properties tab renders controls from the same property definitions passed to the plugin:
 
-- Built-in controls include scheme color, flip, color options, and audio recording.
-  Color sliders appear when **Show color options** is enabled. The configured
-  `schemeColor` overrides the gray fallback (`0.5 0.5 0.5`). Development's automatic audio mode
-  includes audio recording; `supportsAudioProcessing: false` omits that property.
+- **Flip** mirrors the wallpaper horizontally. **Show color options** previews contrast, brightness, saturation and hue. Switching the filters off preserves their values. The simulator applies these CSS effects to the wallpaper body so the dock remains readable.
+- **Scheme color** sends a suggested Windows accent color. The configured `schemeColor` overrides the gray fallback (`0.5 0.5 0.5`).
+- **Audio recording** controls delivery of the selected Audio signal. The switch is available in both tabs. Setting `supportsAudioProcessing: false` removes the switch and disables signal delivery.
 - Startup and **Replay all** deliver the current property definitions, including combo options, group and divider metadata, and both directory modes. Selected `fetchall` files replay through `userDirectoryFilesAddedOrChanged` **before** the definitions. Keep those entries when the folder value arrives. The current FPS, language and pause state follow.
 - Changing one editable control sends a partial `applyUserProperties` update with just that key and its `value`. A `fetchall` selection also sends separate file callbacks.
 - **Reset defaults** restores editable values in a single value-only payload. It clears selected local files and directories and removes previously delivered `fetchall` files. Runtime settings stay unchanged.
 - Groups become collapsible sections. Dividers become separators with optional labels. Both are layout metadata and have no inferred editable key.
 - [Display conditions](../../reference/web-api-coverage/#display-conditions) support comparisons, boolean and conditional operators, and text operations. A missing key has no value. Invalid expressions keep controls visible and produce a warning. Hidden values still reach the wallpaper.
 - Property labels and combo option labels resolve configured localization tokens.
-- File and directory controls filter local selections by configured image/video type.
+- File and directory controls filter local selections by configured image/video type. The panel shows how many files match. Choose **Browse** again to refresh the folder.
 - Directory controls route `ondemand` requests and `fetchall` add/change/remove callbacks according to the definition.
 
 A missing `wallpaperPropertyListener` produces visible feedback. Treat that as a startup-registration bug, not a reason to delay delivery further.
@@ -95,10 +97,14 @@ simulated frame. It resets when the host adapter installs or tears down. This
 does not access hardware or emulate a manufacturer's layouts, SDK timing, or
 hardware failures.
 
+Use **Send** beside **FPS limit** to apply a new limit. Other actions, including
+**Replay all**, continue to use the previous limit until you send the edit.
+
 ### Experimental settings
 
-Open **Runtime → Experimental settings** and choose **Insert example setting**
-to add a synthetic value for any of the [59 extra fields](../../reference/javascript-bridge/#extra-general-settings).
+Open **Runtime → Experimental settings** and search **Insert example setting**
+for any of the [59 extra fields](../../reference/javascript-bridge/#extra-general-settings).
+**Discard edits** restores the last sent values.
 Edit the JSON and click **Send settings**. The editor identifies malformed fields
 and keeps invalid drafts out of the callback. Sending replaces the entire set
 of extras. To remove them all, use **Clear draft** and then **Send settings**.
@@ -159,7 +165,7 @@ The Media tab drives all five media callback streams with controls for:
 - Enable or disable media integration.
 - Enter title, artist, album title, and content type, including Unknown. Metadata callbacks always include all seven fields; `subTitle`, `albumArtist`, and `genres` start empty and have no dedicated controls.
 - Select playing, paused, or stopped using simulator playback constants.
-- Adjust timeline position and duration.
+- **Send timeline** reports the current position and duration once. A duration of zero means the length is unknown, so the position can still advance.
 - Select local artwork and send the resulting thumbnail. Use **Clear artwork** then **Send artwork** to reproduce an empty PNG data URL with a black palette.
 - Inspect and change primary, secondary, tertiary, text, and high-contrast colors.
 

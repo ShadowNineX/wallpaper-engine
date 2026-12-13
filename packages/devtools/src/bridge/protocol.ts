@@ -6,8 +6,8 @@ import Value from 'typebox/value';
 import { parseExperimentalSettings } from '../../../wallpaper-engine/src/experimental-settings';
 import { propDefs } from '../config';
 
-// Version 2 adds a required experimental settings snapshot and replacement action.
-export const BRIDGE_VERSION = 2;
+// Drag start carries the local grab point. Moves and end carry total displacement.
+export const BRIDGE_VERSION = 3;
 export const BRIDGE_SOURCE = 'wallpaper-engine-devtools';
 export const ACTION_NAMES = [
   'deliverAllProperties',
@@ -195,7 +195,11 @@ const state = Type.Object({
   propertyDisplayPaths: Type.Record(Type.String(), Type.String()),
   general: DraftSchema.properties.general,
   experimentalSettingsJson,
-  directorySelections: Type.Record(Type.String(), Type.Object({ id: Type.String(), path: Type.String() }, { additionalProperties: false })),
+  directorySelections: Type.Record(Type.String(), Type.Object({
+    id: Type.String(),
+    path: Type.String(),
+    fileCount: Type.Integer({ minimum: 0 }),
+  }, { additionalProperties: false })),
   mediaActive: Type.Boolean(),
   lastPlaybackState: finite(),
   mediaProps,

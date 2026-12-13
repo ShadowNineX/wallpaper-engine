@@ -1,27 +1,40 @@
 <script setup lang="ts">
+import type { Component } from 'vue';
 import type {
   WallpaperMediaPlaybackState,
   WallpaperMediaThumbnailEvent,
 } from '../../../wallpaper-engine/src/types/listeners';
 import UButton from '@nuxt/ui/components/Button.vue';
+import UFormField from '@nuxt/ui/components/FormField.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
 import UInputNumber from '@nuxt/ui/components/InputNumber.vue';
 import USelect from '@nuxt/ui/components/Select.vue';
 import USwitch from '@nuxt/ui/components/Switch.vue';
 import { storeToRefs } from 'pinia';
 import { computed, onUnmounted, ref, shallowRef } from 'vue';
+import Pause from '~icons/ph/pause-duotone';
+import Play from '~icons/ph/play-duotone';
+import Stop from '~icons/ph/stop-duotone';
 import Upload from '~icons/ph/upload-simple';
 import { createAverageColorExtractor } from '../../../wallpaper-engine/src/helpers';
 import CallbackStatus from '../components/CallbackStatus.vue';
+import PanelDisclosure from '../components/PanelDisclosure.vue';
 import {
   MEDIA_PLAYBACK_PAUSED,
   MEDIA_PLAYBACK_PLAYING,
   MEDIA_PLAYBACK_STOPPED,
 } from '../media';
 import { notify as toast } from '../notifications';
+import { usePanelStore } from '../panel';
 import { useDevtoolsStore } from '../store';
 
 const store = useDevtoolsStore();
+const panel = usePanelStore();
+const metadataFields = [
+  { key: 'title', label: 'Title', id: 'media-title' },
+  { key: 'artist', label: 'Artist', id: 'media-artist' },
+  { key: 'albumTitle', label: 'Album', id: 'media-album' },
+] as const;
 const {
   listenerCounts,
   mediaActive,
@@ -45,10 +58,11 @@ onUnmounted(() => {
 const playbackStates: Array<{
   state: WallpaperMediaPlaybackState;
   label: string;
+  icon: Component;
 }> = [
-  { state: MEDIA_PLAYBACK_PLAYING, label: 'Playing' },
-  { state: MEDIA_PLAYBACK_PAUSED, label: 'Paused' },
-  { state: MEDIA_PLAYBACK_STOPPED, label: 'Stopped' },
+  { state: MEDIA_PLAYBACK_PLAYING, label: 'Playing', icon: Play },
+  { state: MEDIA_PLAYBACK_PAUSED, label: 'Paused', icon: Pause },
+  { state: MEDIA_PLAYBACK_STOPPED, label: 'Stopped', icon: Stop },
 ];
 
 const contentTypes = [
@@ -81,20 +95,15 @@ const selectedContentType = computed(() => mediaProps.value.contentType || 'unkn
 function setPosition(value: number): void {
   if (!Number.isFinite(value))
     return;
-  timeline.value.position = Math.min(
-    Math.max(0, value),
-    Math.max(0, timeline.value.duration),
-  );
+  // A duration of zero means the player didn't report a length.
+  timeline.value.position = Math.min(Math.max(0, Math.round(value)), timeline.value.duration || Infinity);
 }
 
 function setDuration(value: number): void {
   if (!Number.isFinite(value))
     return;
-  timeline.value.duration = Math.max(0, value);
-  timeline.value.position = Math.min(
-    timeline.value.position,
-    timeline.value.duration,
-  );
+  timeline.value.duration = Math.max(0, Math.round(value));
+  setPosition(timeline.value.position);
 }
 
 function pickThumbnail(): void {
@@ -150,8 +159,6 @@ async function onThumbnailFile(event: Event): Promise<void> {
     if (!pngDataUrl.startsWith('data:image/png;base64,')) {
       throw new Error('Unable to encode artwork as PNG');
     }
-    thumb.value.thumbnail = pngDataUrl;
-
     const averageColor = createAverageColorExtractor();
     try {
       const [full, topLeft, bottomRight] = await Promise.all([
@@ -186,6 +193,8 @@ async function onThumbnailFile(event: Event): Promise<void> {
     finally {
       averageColor.destroy();
     }
+    // Commit the cover together with its palette, never in the middle of decoding.
+    thumb.value.thumbnail = pngDataUrl;
   }
   catch (error) {
     if (!isCurrent())
@@ -209,27 +218,26 @@ async function onThumbnailFile(event: Event): Promise<void> {
 <template>
   <div class="space-y-4">
     <section class="we-card">
-      <div class="we-card-header">
-        <div>
-          <h2 class="we-card-title">
-            Media integration
-          </h2>
-          <p class="we-card-description">
-            Drafts stay editable while off. Enabling delivers the full current state.
-          </p>
-        </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="we-card-title">
+          Media integration
+        </h2>
         <label for="media-integration-enabled" class="flex cursor-pointer items-center gap-2 text-[12px] font-medium text-we-muted">
           <USwitch
             id="media-integration-enabled"
             data-media-enabled
             aria-label="Media integration"
             :model-value="mediaActive"
+            :disabled="preparingArtwork && !mediaActive"
             @update:model-value="(value) => store.setMediaEnabled(value === true)"
           />
           {{ mediaActive ? 'Enabled' : 'Disabled' }}
         </label>
       </div>
-      <div class="border-t border-we-border/70 pt-3">
+      <p class="we-card-description">
+        {{ mediaActive ? 'Playback changes apply immediately. Use Send for metadata, timeline and artwork.' : 'Edit a track below. Turn on media integration to send it with the current playback state.' }}
+      </p>
+      <div class="mt-2">
         <CallbackStatus
           :ready="listenerCounts.mediaStatus > 0"
           :ready-label="`${listenerCounts.mediaStatus} status ${listenerCounts.mediaStatus === 1 ? 'callback' : 'callbacks'}`"
@@ -245,33 +253,30 @@ async function onThumbnailFile(event: Event): Promise<void> {
             Now playing
           </h2>
           <p class="we-card-description">
-            Edit the draft shown to media listeners.
+            {{ mediaActive ? 'Send metadata to update the current track.' : 'Track details stay here until you enable media integration.' }}
           </p>
         </div>
       </div>
       <div class="space-y-3">
-        <div class="we-field">
-          <label for="media-title" class="we-field-label">Title</label>
-          <UInput id="media-title" v-model="mediaProps.title" size="sm" />
-        </div>
-        <div class="we-field">
-          <label for="media-artist" class="we-field-label">Artist</label>
-          <UInput id="media-artist" v-model="mediaProps.artist" size="sm" />
-        </div>
-        <div class="we-field">
-          <label for="media-album" class="we-field-label">Album</label>
-          <UInput id="media-album" v-model="mediaProps.albumTitle" size="sm" />
-        </div>
-        <div class="we-field">
-          <label for="media-content-type" class="we-field-label">Content type</label>
+        <UFormField
+          v-for="field in metadataFields"
+          :key="field.key"
+          :label="field.label"
+          size="sm"
+          orientation="horizontal"
+          class="we-field"
+        >
+          <UInput :id="field.id" v-model="mediaProps[field.key]" class="w-full" />
+        </UFormField>
+        <UFormField label="Content type" orientation="horizontal" size="sm" class="we-field">
           <USelect
             id="media-content-type"
             :items="contentTypes"
             :model-value="selectedContentType"
-            size="sm"
+            class="w-full"
             @update:model-value="setContentType"
           />
-        </div>
+        </UFormField>
       </div>
       <div class="we-section-footer">
         <CallbackStatus
@@ -292,53 +297,56 @@ async function onThumbnailFile(event: Event): Promise<void> {
             Playback
           </h2>
           <p class="we-card-description">
-            Playback sends immediately. Timeline changes wait for Send.
+            {{ mediaActive ? 'These controls report the player state. Audio simulation runs separately.' : 'Enable media integration above to use playback controls.' }}
           </p>
         </div>
       </div>
       <div
         aria-label="Media playback state"
-        class="mb-3 grid grid-cols-3 gap-1"
+        role="group"
+        class="we-segments mb-3 grid-cols-3"
       >
         <UButton
           v-for="playback in playbackStates"
           :key="playback.state"
           size="sm"
           color="neutral"
-          :variant="lastPlaybackState === playback.state ? 'soft' : 'outline'"
+          variant="ghost"
           :aria-pressed="lastPlaybackState === playback.state"
           :disabled="!mediaActive"
           @click="store.sendMediaPlayback(playback.state)"
         >
+          <component :is="playback.icon" class="size-3.5 shrink-0" aria-hidden="true" />
           {{ playback.label }}
         </UButton>
       </div>
 
       <div class="we-two-column grid grid-cols-2 gap-3">
-        <div>
-          <label for="media-position" class="mb-1.5 block text-[11px] text-we-muted">Position (s)</label>
+        <UFormField label="Position (s)" size="sm">
           <UInputNumber
             id="media-position"
+            disable-wheel-change
+            class="w-full"
             :model-value="timeline.position"
             :min="0"
-            :max="timeline.duration"
-            size="sm"
-            aria-label="Position (s)"
+            :max="timeline.duration || undefined"
             @update:model-value="(value) => value !== null && value !== undefined && setPosition(value)"
           />
-        </div>
-        <div>
-          <label for="media-duration" class="mb-1.5 block text-[11px] text-we-muted">Duration (s)</label>
+        </UFormField>
+        <UFormField label="Duration (s)" size="sm">
           <UInputNumber
             id="media-duration"
+            disable-wheel-change
+            class="w-full"
             :model-value="timeline.duration"
             :min="0"
-            size="sm"
-            aria-label="Duration (s)"
             @update:model-value="(value) => value !== null && value !== undefined && setDuration(value)"
           />
-        </div>
+        </UFormField>
       </div>
+      <p class="mt-2 text-[11px] leading-4 text-we-faint">
+        Use 0 for an unknown duration. Send timeline reports one position.
+      </p>
       <div class="we-section-footer">
         <div class="flex flex-col gap-1">
           <CallbackStatus
@@ -393,16 +401,10 @@ async function onThumbnailFile(event: Event): Promise<void> {
           <UButton v-if="hasArtwork" size="sm" color="neutral" variant="ghost" :disabled="preparingArtwork" @click="clearArtwork">
             Clear artwork
           </UButton>
-          <p v-if="hasArtwork" class="mt-2 text-[11px] leading-4 text-we-faint">
-            Converted to PNG with five extracted colors.
-          </p>
         </div>
       </div>
 
-      <details v-if="hasArtwork" class="mt-4 border-y border-we-border/70">
-        <summary class="cursor-pointer py-3 text-[12px] font-medium text-we-muted hover:text-we-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-we-primary">
-          Adjust extracted palette
-        </summary>
+      <PanelDisclosure v-if="hasArtwork" v-model:open="panel.paletteOpen" label="Adjust extracted palette" class="mt-4 border-y border-we-border/70">
         <div class="space-y-3 border-t border-we-border/70 py-3">
           <div v-for="field in paletteFields" :key="field.key" class="we-field">
             <label :for="`thumb-${field.key}`" class="we-field-label">{{ field.label }}</label>
@@ -425,7 +427,7 @@ async function onThumbnailFile(event: Event): Promise<void> {
             </div>
           </div>
         </div>
-      </details>
+      </PanelDisclosure>
 
       <div class="we-section-footer">
         <CallbackStatus

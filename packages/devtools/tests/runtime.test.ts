@@ -71,7 +71,7 @@ function dispatchReady(
   sourceWindow: TestWindowSource,
   token: string,
   origin = window.location.origin,
-  version = 2,
+  version = 3,
 ): void {
   window.dispatchEvent(new MessageEvent('message', {
     data: {
@@ -156,6 +156,55 @@ async function start() {
 }
 
 describe('devtools runtime bridge', () => {
+  it('previews native flip and color adjustments without applying them to the dock or overwriting inline styles', async () => {
+    const { dispose } = await start();
+    const frame = dockFrame();
+    const dock = source();
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, value: dock });
+    dispatchReady(dock, sessionToken(frame));
+    const channel = TestMessageChannel.channels[0]!;
+    let id = 0;
+    const edit = async (key: string, value: boolean | number) => {
+      channel.port2.postMessage({
+        kind: 'command',
+        id: ++id,
+        command: { type: 'action', call: { name: 'deliverProperty', args: [key] } },
+        draft: [{ type: 'update', path: `/currentValues/@${key}/value`, value }],
+      });
+      await Promise.resolve();
+    };
+    const body = document.body;
+    body.style.transform = 'translateY(2px)';
+    try {
+      expect(body.contains(document.querySelector('wallpaper-engine-devtools'))).toBe(false);
+      await edit('alignmentfliph', true);
+      expect(getComputedStyle(body).getPropertyValue('scale')).toBe('-1 1');
+      await edit('wec_con', 25);
+      await edit('wec_brs', 75);
+      await edit('wec_sa', 0);
+      await edit('wec_hue', 100);
+      expect(getComputedStyle(body).filter).not.toContain('contrast');
+      await edit('wec_e', true);
+      const expected = 'contrast(0.5) brightness(1.5) saturate(0) hue-rotate(180deg)';
+      expect(getComputedStyle(body).filter).toBe(expected);
+      await edit('wec_e', false);
+      expect(getComputedStyle(body).filter).not.toContain('contrast');
+      await edit('wec_e', true);
+      expect(getComputedStyle(body).filter).toBe(expected);
+      channel.port2.postMessage({ kind: 'command', id: ++id, command: { type: 'action', call: { name: 'resetPropertiesToDefaults', args: [] } }, draft: [] });
+      await Promise.resolve();
+      expect(getComputedStyle(body).filter).not.toContain('contrast');
+      expect(getComputedStyle(body).getPropertyValue('scale')).not.toBe('-1 1');
+      await edit('alignmentfliph', true);
+      dispose();
+      expect(getComputedStyle(body).getPropertyValue('scale')).not.toBe('-1 1');
+      expect(body.style.transform).toBe('translateY(2px)');
+    }
+    finally {
+      body.style.removeProperty('transform');
+    }
+  });
+
   it.each([
     { name: 'script scheme', value: () => 'javascript:alert(1)' },
     { name: 'data document', value: () => 'data:text/html,<script>alert(1)</script>' },
@@ -237,7 +286,7 @@ describe('devtools runtime bridge', () => {
     expect(dock.postMessage).toHaveBeenCalledExactlyOnceWith(
       {
         source: 'wallpaper-engine-devtools',
-        version: 2,
+        version: 3,
         kind: 'connected',
       },
       window.location.origin,
@@ -484,7 +533,7 @@ describe('devtools runtime bridge', () => {
     expect(pane.style.display).toBe('none');
   });
 
-  it('floats and clamps a dragged panel using iframe-relative coordinates', async () => {
+  it('keeps the resized right width and uses one fixed drag origin even with repeated frames', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1400 });
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
     await start();
@@ -496,7 +545,14 @@ describe('devtools runtime bridge', () => {
     const pane = document.querySelector('wallpaper-engine-devtools')?.shadowRoot?.querySelector<HTMLElement>('.pane');
     if (!channel || !pane)
       throw new TypeError('Runtime did not create the drag test surface.');
-    vi.spyOn(pane, 'getBoundingClientRect').mockImplementation(() => ({
+    const handle = pane.querySelector<HTMLButtonElement>('.resize')!;
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 963 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: 100 }));
+    expect(pane.style.width).toBe('440px');
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 903 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 900 }));
+    expect(pane.style.width).toBe('500px');
+    const measure = vi.spyOn(pane, 'getBoundingClientRect').mockImplementation(() => ({
       x: Number.parseFloat(pane.style.left) || 900,
       y: Number.parseFloat(pane.style.top) || 0,
       left: Number.parseFloat(pane.style.left) || 900,
@@ -509,14 +565,24 @@ describe('devtools runtime bridge', () => {
     }));
 
     channel.port2.postMessage({ kind: 'command', id: 1, command: { type: 'shell-drag', phase: 'start', x: 100, y: 40 }, draft: [] });
-    channel.port2.postMessage({ kind: 'command', id: 2, command: { type: 'shell-drag', phase: 'move', x: 130, y: 70 }, draft: [] });
-    channel.port2.postMessage({ kind: 'command', id: 3, command: { type: 'shell-drag', phase: 'end', x: 130, y: 70 }, draft: [] });
+    for (const [id, dx] of [-40, -80, -80, -90].entries()) {
+      channel.port2.postMessage({ kind: 'command', id: id + 2, command: { type: 'shell-drag', phase: 'move', x: dx, y: 30 }, draft: [] });
+      expect(pane.style).toMatchObject({ left: `${900 + dx}px`, top: '30px', width: '500px', height: '600px' });
+    }
+    channel.port2.postMessage({ kind: 'command', id: 6, command: { type: 'shell-drag', phase: 'end', x: -90, y: 30 }, draft: [] });
     await Promise.resolve();
 
-    expect(pane.style).toMatchObject({ left: '930px', top: '30px', width: '440px', height: '600px' });
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 500 });
+    expect(measure).toHaveBeenCalledOnce();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 560 });
     window.dispatchEvent(new Event('resize'));
     expect(pane.style.left).toBe('60px');
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 200 });
+    window.dispatchEvent(new Event('resize'));
+    expect(pane.style.height).toBe('200px');
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1400 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    window.dispatchEvent(new Event('resize'));
+    expect(pane.style).toMatchObject({ left: '810px', top: '30px', width: '500px', height: '600px' });
   });
 
   it('preserves the physical header grab point when floating from a wide bottom dock', async () => {
@@ -545,7 +611,7 @@ describe('devtools runtime bridge', () => {
     }));
 
     channel.port2.postMessage({ kind: 'command', id: 2, command: { type: 'shell-drag', phase: 'start', x: 900, y: 20 }, draft: [] });
-    channel.port2.postMessage({ kind: 'command', id: 3, command: { type: 'shell-drag', phase: 'move', x: 446, y: 30 }, draft: [] });
+    channel.port2.postMessage({ kind: 'command', id: 3, command: { type: 'shell-drag', phase: 'move', x: 30, y: 10 }, draft: [] });
     await Promise.resolve();
 
     expect(pane.style).toMatchObject({ left: '514px', top: '480px', width: '440px', height: '420px' });

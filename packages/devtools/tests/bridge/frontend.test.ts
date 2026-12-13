@@ -52,7 +52,7 @@ function createPort(): FakePort {
 
 function dispatchConnection(source: Window, port: FakePort, origin = window.location.origin, data: unknown = {
   source: 'wallpaper-engine-devtools',
-  version: 2,
+  version: 3,
   kind: 'connected',
 }): void {
   const event = new Event('message') as MessageEvent<unknown>;
@@ -309,6 +309,8 @@ describe('bridge frontend', () => {
     port.receive(snapshot());
     await flushPromises();
     await fpsField();
+    root().querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!.click();
+    await flushPromises();
     const editor = root().querySelector<HTMLTextAreaElement>('#experimental-settings')!;
     expect(JSON.parse(editor.value)).toEqual({ webmframework: null });
     editor.value = '{"plugins":{"demo":{"enabled":true}}}';
@@ -337,13 +339,13 @@ describe('bridge frontend', () => {
     const header = root().querySelector<HTMLElement>('.we-command-bar');
     if (!header)
       throw new Error('Devtools header did not render.');
-    header.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 8, clientX: 10, clientY: 20 }));
-    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 8, clientX: 30, clientY: 40 }));
-    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 8, clientX: 50, clientY: 60 }));
+    header.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 8, clientX: 10, clientY: 20, screenX: 200, screenY: 300 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 8, screenX: 230, screenY: 340 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 8, screenX: 250, screenY: 360 }));
 
     expect(commandMessages(port).map(message => message.command)).toEqual([
       { type: 'shell-drag', phase: 'start', x: 10, y: 20 },
-      { type: 'shell-drag', phase: 'move', x: 30, y: 40 },
+      { type: 'shell-drag', phase: 'move', x: 50, y: 60 },
       { type: 'shell-drag', phase: 'end', x: 50, y: 60 },
     ]);
     expect(localListener).not.toHaveBeenCalled();
@@ -365,7 +367,7 @@ describe('bridge frontend', () => {
       throw new Error('Devtools header did not render.');
     header.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 9, clientX: 0, clientY: 0 }));
     for (let index = 1; index <= 100; index += 1)
-      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, clientX: index, clientY: index * 2 }));
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, screenX: index, screenY: index * 2 }));
 
     expect(commandMessages(port)).toHaveLength(1);
     expect(commandMessages(port)[0]).toMatchObject({ command: { type: 'shell-drag', phase: 'start', x: 0, y: 0 }, draft: [] });
@@ -526,6 +528,8 @@ describe('bridge frontend', () => {
       port.receive({ kind: 'patch', revision: 2, patch: makeHostPatch(initial, selected) });
       await flushPromises();
       expect(root().textContent).toContain('Dependent setting');
+      if (type === 'directory')
+        expect(root().textContent).toContain('No matching files');
       expect(frontendStore.currentValues.asset?.value).toBe(type === 'file' ? 'Gallery/cover.png' : 'Gallery');
       expect(commandMessages(port)).toEqual([]);
 
@@ -537,6 +541,7 @@ describe('bridge frontend', () => {
       port.receive({ kind: 'patch', revision: 3, patch: makeHostPatch(selected, cleared) });
       await flushPromises();
       expect(root().textContent).not.toContain('Dependent setting');
+      expect(root().textContent).not.toContain('No matching files');
       expect(frontendStore.currentValues.asset?.value).toBe('');
       expect(commandMessages(port)).toEqual([]);
     }
@@ -603,7 +608,7 @@ describe('bridge frontend', () => {
     dispatchConnection(host, port);
     const initial = snapshot();
     initial.snapshot.state.propertyDisplayPaths = { assets: 'C:\\wallpaper\\assets' };
-    initial.snapshot.state.directorySelections = { assets: { id: 'assets-selection', path: 'C:\\wallpaper\\assets' } };
+    initial.snapshot.state.directorySelections = { assets: { id: 'assets-selection', path: 'C:\\wallpaper\\assets', fileCount: 1 } };
     port.receive(initial);
     await flushPromises();
     expect(frontendStore.propertyDisplayPaths.assets).toBe('C:\\wallpaper\\assets');
