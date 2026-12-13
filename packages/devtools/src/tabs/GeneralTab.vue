@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import Pause from '~icons/ph/pause-duotone';
 import Play from '~icons/ph/play-duotone';
 import CallbackStatus from '../components/CallbackStatus.vue';
+import ExperimentalSettings from '../components/ExperimentalSettings.vue';
 import { useDevtoolsStore } from '../store';
 
 const store = useDevtoolsStore();
@@ -95,6 +96,8 @@ const { general, listenerCounts } = storeToRefs(store);
         </div>
       </div>
     </section>
+
+    <ExperimentalSettings />
 
     <section class="we-card">
       <div class="we-card-header">

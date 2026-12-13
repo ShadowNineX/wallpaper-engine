@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +21,57 @@ afterEach(() => {
 });
 
 describe('generalTab', () => {
+  it('offers the full example list and preserves existing values on insertion', async () => {
+    const [{ default: GeneralTab }, { default: USelect }] = await Promise.all([
+      import('../../src/tabs/GeneralTab.vue'),
+      import('@nuxt/ui/components/Select.vue'),
+    ]);
+    const wrapper = mount(GeneralTab);
+    const select = wrapper.findComponent(USelect);
+    const editor = wrapper.get('textarea');
+    expect(select.props()).toMatchObject({ items: expect.any(Array) });
+    expect((select.props() as { items: string[] }).items).toHaveLength(59);
+    await editor.setValue('{"apprules":null}');
+    expect((select.props() as { items: string[] }).items).not.toContain('apprules');
+    select.vm.$emit('update:modelValue', 'apprules');
+    select.vm.$emit('update:modelValue', 'monitormap');
+    await flushPromises();
+    expect(JSON.parse(editor.element.value)).toEqual({
+      apprules: null,
+      monitormap: { display1: { absx: 0, absy: 0, location: 0, relx: 0, rely: 0, timestamp: 0 } },
+    });
+    expect(wrapper.get('summary').text()).toContain('0 active');
+    wrapper.unmount();
+  });
+
+  it('keeps unsent edits local, validates nested fields, and clears extras on send', async () => {
+    window.__WE_DEVTOOLS_CONFIG__!.experimentalGeneralProperties = { apprules: null };
+    const [{ default: GeneralTab }, { listenerFns }] = await Promise.all([
+      import('../../src/tabs/GeneralTab.vue'),
+      import('../../src/store'),
+    ]);
+    const applyGeneralProperties = vi.fn();
+    listenerFns.property = { applyGeneralProperties };
+    const wrapper = mount(GeneralTab);
+    const editor = wrapper.get('textarea');
+    const button = (label: string) => wrapper.findAll('button').find(b => b.text().trim() === label)!;
+    expect(JSON.parse(editor.element.value)).toEqual({ apprules: null });
+    expect(wrapper.get('summary').text()).toContain('1 active');
+    await editor.setValue('{"location":{"videoaudiooutput":1}}');
+    expect(wrapper.get('#experimental-feedback').text()).toContain('location.videoaudiooutput');
+    expect(button('Send settings').attributes('disabled')).toBeDefined();
+    await editor.setValue('{"location":{"videoaudiooutput":true}}');
+    expect(applyGeneralProperties).not.toHaveBeenCalled();
+    await button('Send settings').trigger('click');
+    expect(applyGeneralProperties).toHaveBeenLastCalledWith({ fps: 60, language: 'en-us', location: { videoaudiooutput: true } });
+    await button('Clear draft').trigger('click');
+    expect(applyGeneralProperties).toHaveBeenCalledOnce();
+    await button('Send settings').trigger('click');
+    expect(applyGeneralProperties).toHaveBeenLastCalledWith({ fps: 60, language: 'en-us' });
+    expect(wrapper.get('summary').text()).toContain('0 active');
+    wrapper.unmount();
+  });
+
   it('contains throwing runtime callbacks and never reports successful delivery', async () => {
     const [{ default: GeneralTab }, { listenerFns }] = await Promise.all([
       import('../../src/tabs/GeneralTab.vue'),

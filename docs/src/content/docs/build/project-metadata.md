@@ -33,7 +33,7 @@ wallpaperEnginePlugin({
 | `metadataFile` | `string` | Auto-created, synchronized top-level JSON object plus a sibling `<metadata stem>.assets/` preview sidecar, resolved from Vite's final project root |
 | `projectLink` | `WallpaperProjectLinkOptions` | Persistent link to written output; see [Project Links](../project-links/) |
 | `minify` | `boolean` | Build output defaults to minified JSON; `false` uses tab indentation |
-| `devtools` | `boolean \| { language?: string; screensaver?: boolean }` | Development overlay defaults to `true`. Simulation options stay out of production. |
+| `devtools` | `boolean` or [simulation options](../../reference/plugin/#wallpaperenginepluginoptions) | Defaults to `true`. Language, screensaver mode and experimental general properties stay out of production. |
 
 ## Generated shape
 

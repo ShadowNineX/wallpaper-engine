@@ -36,7 +36,11 @@ interface WallpaperEnginePluginOptions {
   supportsAudioProcessing?: boolean;
   properties?: Record<string, WallpaperPropertyDefinition>;
   localization?: WallpaperLocalization;
-  devtools?: boolean | { language?: string; screensaver?: boolean };
+  devtools?: boolean | {
+    language?: string;
+    screensaver?: boolean;
+    experimentalGeneralProperties?: import('wallpaper-engine').WallpaperExperimentalSettings;
+  };
 }
 ```
 
@@ -52,7 +56,7 @@ interface WallpaperEnginePluginOptions {
 | `supportsAudioProcessing` | Defined value overrides direct-call detection; only true emits the general flag |
 | `properties` | Record emitted under `general.properties` after index/order assignment |
 | `localization` | Emitted under `general.localization` |
-| `devtools` | Defaults to `true` for serve. Pass `false` to disable injection or an object to simulate a language (default `en-us`) and screensaver mode (default `false`). Production builds omit the client. |
+| `devtools` | Defaults to `true` for serve. Pass `false` to disable injection or an object to simulate language (default `en-us`), screensaver mode (default `false`) and [experimental general properties](../../devtools/simulation/#experimental-settings) (default `{}`). Production builds omit the client. |
 
 Generated `file`, `title`, `type`, and ordinary `general` fields replace preserved values. A defined `schemeColor` wins over previous editor state; when omitted, a valid previous `general.properties.schemecolor` is retained unless the source schema defines the same key. See [Project Metadata](../../build/project-metadata/) for exact precedence and preview behavior.
 

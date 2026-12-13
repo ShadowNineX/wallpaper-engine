@@ -3,9 +3,11 @@ import type { useDevtoolsStore } from '../store';
 import Type from 'typebox';
 import Schema from 'typebox/schema';
 import Value from 'typebox/value';
+import { parseExperimentalSettings } from '../../../wallpaper-engine/src/experimental-settings';
 import { propDefs } from '../config';
 
-export const BRIDGE_VERSION = 1;
+// Version 2 adds a required experimental settings snapshot and replacement action.
+export const BRIDGE_VERSION = 2;
 export const BRIDGE_SOURCE = 'wallpaper-engine-devtools';
 export const ACTION_NAMES = [
   'deliverAllProperties',
@@ -14,6 +16,7 @@ export const ACTION_NAMES = [
   'clearFileSelection',
   'clearDirectorySelection',
   'applyFps',
+  'applyExperimentalSettings',
   'applyPaused',
   'firePluginLoaded',
   'setMediaEnabled',
@@ -139,6 +142,16 @@ function action<Name extends ActionName, Args extends TTuple>(name: Name, args: 
   return Type.Object({ name: Type.Literal(name), args }, { additionalProperties: false });
 }
 
+const experimentalSettingsJson = Type.Refine(Type.String(), (json) => {
+  try {
+    parseExperimentalSettings(json);
+    return true;
+  }
+  catch {
+    return false;
+  }
+});
+
 const ActionCallSchema = Type.Union([
   action('deliverAllProperties', Type.Tuple([])),
   action('deliverProperty', Type.Tuple([Type.String()])),
@@ -146,6 +159,7 @@ const ActionCallSchema = Type.Union([
   action('clearFileSelection', Type.Tuple([Type.String()])),
   action('clearDirectorySelection', Type.Tuple([Type.String()])),
   action('applyFps', Type.Tuple([])),
+  action('applyExperimentalSettings', Type.Tuple([experimentalSettingsJson])),
   action('applyPaused', Type.Tuple([Type.Boolean()])),
   action('firePluginLoaded', Type.Tuple([Type.Union([Type.Literal('led'), Type.Literal('cue')])])),
   action('setMediaEnabled', Type.Tuple([Type.Boolean()])),
@@ -180,6 +194,7 @@ const state = Type.Object({
   currentValues: Type.Object(snapshotProperties, { additionalProperties: false }),
   propertyDisplayPaths: Type.Record(Type.String(), Type.String()),
   general: DraftSchema.properties.general,
+  experimentalSettingsJson,
   directorySelections: Type.Record(Type.String(), Type.Object({ id: Type.String(), path: Type.String() }, { additionalProperties: false })),
   mediaActive: Type.Boolean(),
   lastPlaybackState: finite(),

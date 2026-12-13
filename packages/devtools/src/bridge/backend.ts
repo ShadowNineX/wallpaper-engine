@@ -78,6 +78,9 @@ function executeAction(store: SimulatorStore, call: ActionCall): void {
     case 'applyFps':
       store.applyFps();
       return;
+    case 'applyExperimentalSettings':
+      store.applyExperimentalSettings(call.args[0]);
+      return;
     case 'sendMediaProperties':
       store.sendMediaProperties();
       return;
@@ -172,6 +175,7 @@ export function createBackend(pinia: Pinia, shell: (command: Extract<Command, { 
         currentValues: {},
         propertyDisplayPaths: {},
         general: Value.Clone(store.general),
+        experimentalSettingsJson: store.experimentalSettingsJson,
         directorySelections: {},
         mediaActive: store.mediaActive,
         lastPlaybackState: store.lastPlaybackState,

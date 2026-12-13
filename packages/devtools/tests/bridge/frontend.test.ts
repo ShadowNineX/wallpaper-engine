@@ -52,7 +52,7 @@ function createPort(): FakePort {
 
 function dispatchConnection(source: Window, port: FakePort, origin = window.location.origin, data: unknown = {
   source: 'wallpaper-engine-devtools',
-  version: 1,
+  version: 2,
   kind: 'connected',
 }): void {
   const event = new Event('message') as MessageEvent<unknown>;
@@ -295,6 +295,34 @@ describe('bridge frontend', () => {
     expect(delivered).toHaveBeenCalledOnce();
     expect(delivered).toHaveBeenCalledWith(expect.objectContaining(expected));
     expect(notifyMock).toHaveBeenCalledOnce();
+  });
+
+  it('sends edited experimental settings over the bridge only on explicit submission', async () => {
+    const { host, hostStore, listenerFns, snapshot } = await boot({ detached: true });
+    const { ClientMessageValidator } = await import('../../src/bridge/protocol');
+    const { executeCommand } = await import('../../src/bridge/backend');
+    hostStore.experimentalSettingsJson = '{"webmframework":null}';
+    const delivered = vi.fn();
+    listenerFns.property = { applyGeneralProperties: delivered };
+    const port = createPort();
+    dispatchConnection(host, port);
+    port.receive(snapshot());
+    await flushPromises();
+    await fpsField();
+    const editor = root().querySelector<HTMLTextAreaElement>('#experimental-settings')!;
+    expect(JSON.parse(editor.value)).toEqual({ webmframework: null });
+    editor.value = '{"plugins":{"demo":{"enabled":true}}}';
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushPromises();
+    expect(commandMessages(port)).toHaveLength(0);
+    [...root().querySelectorAll('button')].find(button => button.textContent?.trim() === 'Send settings')?.click();
+    const message = ClientMessageValidator.Parse(structuredClone(commandMessages(port)[0]));
+    if (message.kind !== 'command')
+      throw new Error('Expected experimental settings command');
+    expect(message.draft).toEqual([]);
+    expect(delivered).not.toHaveBeenCalled();
+    executeCommand(hostStore, message.command);
+    expect(delivered).toHaveBeenCalledExactlyOnceWith({ fps: 60, language: 'en-us', plugins: { demo: { enabled: true } } });
   });
 
   it('forwards header drag phases as typed shell commands without local callbacks', async () => {

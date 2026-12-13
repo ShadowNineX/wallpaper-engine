@@ -58,6 +58,8 @@ Each editable wrapper requires `value`. Other fields from its corresponding prop
 | `WallpaperPropertyRuntimeDescriptor` | Divider or group layout metadata that native callbacks may include |
 | `WallpaperUserProperties` | `Record<string, WallpaperPropertyRuntimeValue \| WallpaperPropertyRuntimeDescriptor>`; guard `'value' in property` before reading |
 | `WallpaperGeneralProperties` | `{ fps?: number; language?: string }` with `0` for unlimited FPS |
+| `WallpaperExperimentalGeneralProperties` | Opt-in callback parameter combining the stable fields with [59 optional extra settings](../javascript-bridge/#extra-general-settings) |
+| `WallpaperExperimentalSettings` | Extra fields alone, accepted by [the simulator](../../devtools/simulation/#experimental-settings) |
 | `WallpaperUtilities` | Synchronous `isWallpaper()` and `isScreensaver()` boolean queries |
 | `WallpaperPropertyListener` | Optional user/general/pause/directory callback object |
 | `WallpaperPropertyListenerOf<T>` | Listener inferred from custom and built-in properties; updates are partial and group/divider keys are omitted |

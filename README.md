@@ -68,6 +68,7 @@ The [Vue demo](https://github.com/ShadowNineX/wallpaper-engine/tree/main/demo) c
 ## Host behavior
 
 - Read the mode with `window.wallpaperGetUtilities?.()` and the optional language from `applyGeneralProperties`. Pass `devtools: { language: 'de-de', screensaver: true }` to the Vite plugin to simulate them.
+- For the [59 extra settings observed in 2.8.52](https://shadowninex.github.io/wallpaper-engine/reference/javascript-bridge/#extra-general-settings), annotate the callback parameter with `WallpaperExperimentalGeneralProperties`. Try synthetic values in **Runtime → Experimental settings** or set `devtools.experimentalGeneralProperties` at startup. Extras are off by default.
 - **Combo migration** — `text` is the optional control title. Later updates may contain only `value`. Find the selected label with `properties.mode.options.find(option => option.value === update.mode?.value)?.label`.
 - A `fetchall` file list can arrive before the folder setting. Maintain it from file callbacks, including removals.
 - For fractional sliders set enough `precision` for the step. For example, use `precision: 3` with `step: 0.005`. The runtime panel defaults to one decimal place.

@@ -5,6 +5,7 @@
 import './types/window';
 
 export type { DefaultWEPropertyDefinitions } from './types/default-properties';
+export type { WallpaperExperimentalGeneralProperties, WallpaperExperimentalSettings } from './types/experimental';
 export type { WallpaperPropertyListenerOf } from './types/inference';
 export type {
   CueDeviceInfo,

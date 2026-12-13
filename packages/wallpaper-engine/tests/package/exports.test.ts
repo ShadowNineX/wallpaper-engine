@@ -153,6 +153,17 @@ describe('published package consumers', () => {
           const screensaver: boolean = mode.isScreensaver();
           const desktop: boolean = window.wallpaperGetUtilities().isWallpaper();
           const globalDesktop: boolean = globalThis.wallpaperGetUtilities().isWallpaper();
+          const extras: import('wallpaper-engine').WallpaperExperimentalSettings = {
+            apprules: null, browsetransition: { transition: 'random', transitionpool: ['1'] },
+          };
+          window.wallpaperPropertyListener = {
+            applyGeneralProperties(settings: import('wallpaper-engine').WallpaperExperimentalGeneralProperties) {
+              const time: number | undefined = settings.browsetransition?.transitiontime;
+              const override: boolean | undefined = settings.location?.videoaudiooutput;
+              // @ts-expect-error Each media entry has a string application ID.
+              settings.mediablocklist = [{ appid: 42 }];
+            },
+          };
           const divider: DefaultWEPropertyDefinitions['_d0'] = defaults._d0;
           const metadata: WallpaperMediaPropertiesEvent = { title: '', artist: '', subTitle: '', albumTitle: '', albumArtist: '', genres: '', contentType: '' };
           function readMetadataText(event: WallpaperMediaPropertiesEvent) {

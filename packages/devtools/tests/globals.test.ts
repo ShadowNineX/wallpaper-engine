@@ -54,6 +54,40 @@ function startupSnapshot(speed: number) {
 }
 
 describe('wallpaper Engine host globals', () => {
+  it('delivers isolated extras at registration, replay and FPS changes until replaced or cleared', async () => {
+    const { experimentalExamples } = await import('../../wallpaper-engine/src/experimental-settings');
+    const cfg = window.__WE_DEVTOOLS_CONFIG__!;
+    cfg.experimentalGeneralProperties = structuredClone(experimentalExamples);
+    const { installGlobals } = await import('../src/globals');
+    const { useDevtoolsStore } = await import('../src/store');
+    const remove = installGlobals();
+    try {
+      const store = useDevtoolsStore();
+      const applyGeneralProperties = vi.fn();
+      window.wallpaperPropertyListener = { applyGeneralProperties };
+      await Promise.resolve();
+      const stable = { fps: 60, language: 'en-us' };
+      expect(applyGeneralProperties).toHaveBeenCalledExactlyOnceWith({ ...stable, ...experimentalExamples });
+      applyGeneralProperties.mock.calls[0]![0].apprules.length = 0;
+      store.deliverAllProperties();
+      expect(applyGeneralProperties).toHaveBeenLastCalledWith({ ...stable, ...experimentalExamples });
+      expect(cfg.experimentalGeneralProperties).toEqual(experimentalExamples);
+
+      store.applyExperimentalSettings('{"apprules":null}');
+      expect(applyGeneralProperties).toHaveBeenLastCalledWith({ ...stable, apprules: null });
+      expect(() => store.applyExperimentalSettings('{"fps":999}')).toThrow('fps');
+      store.general.fps = 0;
+      store.applyFps();
+      expect(applyGeneralProperties).toHaveBeenLastCalledWith({ ...stable, fps: 0, apprules: null });
+      store.applyExperimentalSettings('{}');
+      expect(applyGeneralProperties).toHaveBeenLastCalledWith({ ...stable, fps: 0 });
+      expect(applyGeneralProperties).toHaveBeenCalledTimes(5);
+    }
+    finally {
+      remove();
+    }
+  });
+
   it.each([false, true])('exposes stable complementary mode queries for screensaver=%s and restores the host', async (screensaver) => {
     const config = window.__WE_DEVTOOLS_CONFIG__!;
     config.screensaver = screensaver;

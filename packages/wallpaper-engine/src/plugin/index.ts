@@ -1,6 +1,7 @@
 import type * as NodeFsPromises from 'node:fs/promises';
 import type * as NodePath from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
+import type { WallpaperExperimentalSettings } from '../types/experimental';
 import type {
   PropertyDefinitionToValue as InferredPropertyDefinitionToValue,
   WallpaperUserPropertiesOf as InferredWallpaperUserPropertiesOf,
@@ -22,6 +23,7 @@ import type {
 } from '../types/project';
 import type { WallpaperProjectLinkOptions } from './project-link';
 import { colorToWallpaperColor } from '../color';
+import { checkExperimentalSettings } from '../experimental-settings';
 import { ensureWallpaperProjectLink } from './project-link';
 
 export type {
@@ -371,6 +373,8 @@ export interface WallpaperEnginePluginOptions {
     language?: string;
     /** Simulate the screensaver for this page load. Defaults to false. */
     screensaver?: boolean;
+    /** @experimental Synthetic extra fields for applyGeneralProperties. Omitted by default. */
+    experimentalGeneralProperties?: WallpaperExperimentalSettings;
   };
 }
 
@@ -588,10 +592,13 @@ export function wallpaperEnginePlugin(
         properties.schemecolor = createSchemeColorProperty(options.schemeColor);
       }
       const simulation = typeof options.devtools === 'object' ? options.devtools : undefined;
+      if (simulation?.experimentalGeneralProperties !== undefined)
+        checkExperimentalSettings(simulation.experimentalGeneralProperties);
       const cfg = {
         title: options.title,
         language: simulation?.language,
         screensaver: simulation?.screensaver,
+        experimentalGeneralProperties: simulation?.experimentalGeneralProperties,
         properties,
         supportsAudioProcessing: options.supportsAudioProcessing ?? true,
         localization: options.localization ?? {},

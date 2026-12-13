@@ -152,23 +152,96 @@ use them for feature detection.
 | `__wpxTakeSnapshot` | Host-requested capture helper |
 | `wallpaperRequestTakeScreenshotResponse` | Internal reply carrying dimensions and pixel data, or no arguments on failure |
 
-### Extra general settings
+## Extra general settings
 
-The preview exposed 61 top-level keys to `applyGeneralProperties`.
-Only `fps` and `language` are represented in the public type. The other
-59 names below are grouped by JavaScript `typeof`. Objects may include arrays
-or null. Native language handling also referenced `steamlanguage`, which
-was absent from the observed callback. These settings can be user-specific.
-Avoid logging or transmitting the full object.
+The [documented listener](https://docs.wallpaperengine.io/en/web/api/propertylistener.html)
+uses `fps` and `language`. The Windows x64 CEF preview in 2.8.52 delivered 61 keys.
+The stable `WallpaperGeneralProperties` type stays small. To try the other 59,
+annotate the callback parameter with `WallpaperExperimentalGeneralProperties`.
+All fields are optional. A later update can omit a key and a different host
+version can change its shape. Native code also references `steamlanguage`,
+which was absent from the callback and is excluded here.
+
+```ts
+import type { WallpaperExperimentalGeneralProperties } from 'wallpaper-engine';
+
+window.wallpaperPropertyListener = {
+  applyGeneralProperties(settings: WallpaperExperimentalGeneralProperties) {
+    const duration = settings.browsetransition?.transitiontime;
+    if (typeof duration === 'number' && Number.isFinite(duration))
+      document.documentElement.style.setProperty('--transition-time', `${duration}ms`);
+  },
+};
+```
+
+These settings can include executable names, command lines, file paths and
+device identifiers. Avoid logging or transmitting the payload. Use
+[synthetic inputs in Runtime](../../devtools/simulation/#experimental-settings)
+to exercise specific values. The package does not read your local profile.
 
 | Observed type | Additional keys |
 | --- | --- |
 | `boolean` | `autostart`, `autostartscheduler`, `autostartx64`, `hasshownwelcomedialog`, `highprecisiontimer`, `mediaintegration`, `overrideimagewarning`, `overridelockscreen`, `overridewallpaper`, `pausevram`, `reflection`, `reloadaudio`, `safemode`, `slideshowkiller`, `uihardwareacceleration`, `uiskinseasonal`, `unpauseaero`, `vdesktopenabled`, `videoaudiooutput`, `videohardwareacceleration`, `videomfstutterhack` |
 | `number` | `audioinputthreshold`, `audioinputvolume`, `iconopacity`, `plugindelay`, `windowupdaterate` |
 | `string` | `adjustdwmcolormode`, `audioinputdevice`, `cefcommandline`, `loglevel`, `monitordetection`, `msaa`, `playbackaudio`, `playbackfocus`, `playbackfullscreen`, `playbackmaximized`, `playbackonbattery`, `playbacksleep`, `postprocessing`, `preset`, `processpriority`, `resolution`, `shadows`, `uicmd`, `uiquality`, `uiskin`, `videoframework`, `videoloopmode`, `videoreadmode`, `volumetrics` |
-| `object` | `anticrash`, `apprules`, `browsetransition`, `location`, `mediablocklist`, `monitormap`, `plugins`, `uieffects`, `webmframework` |
+| `null` | `anticrash`, `apprules`, `mediablocklist`, `uieffects`, `webmframework` |
+| Object | `browsetransition`, `location`, `monitormap`, `plugins` |
 
-### Evidence and limits
+### The nine values reported as objects
+
+JavaScript reports `typeof null` as `"object"`. The second check distinguished
+null, arrays and records. The middle column shows what the preview actually
+sent. The right column also includes formats inferred from native readers and
+the installed UI. The five null fields were tested with synthetic populated
+values in devtools. No settings were changed to force those cases in the host.
+
+| Key | Live preview | Experimental interpretation |
+| --- | --- | --- |
+| `anticrash` | `null` | Boolean flag checked at app startup. |
+| `apprules` | `null` | Array of rules with string `executable`, `condition`, `action` and optional `file`. A load action can refer to a wallpaper, playlist or profile. |
+| `browsetransition` | String `transition`, numeric `transitiontime` | Time is in milliseconds. The reader also accepts a legacy boolean transition. The `random` mode can use a `transitionpool` of string IDs. |
+| `location` | `{}` | The host copies the current monitor's entry from `usermonitors` and falls back to an empty record. The monitor UI sets a boolean `videoaudiooutput` override. This is separate from the global field of the same name. |
+| `mediablocklist` | `null` | Array of records with a string `appid`. Native code checks for an array. The UI supplies the entry shape. |
+| `monitormap` | Record keyed by monitor identifier | Each observed entry had six numbers, `absx`, `absy`, `relx`, `rely`, `location` and `timestamp`. The UI uses a different array for editing assignments. Timestamp units are unverified. |
+| `plugins` | Record keyed by plugin name with boolean `enabled` | Enabled is optional. The simulator also accepts plugin-specific boolean, numeric and string options. Other plugin schemas remain unverified. |
+| `uieffects` | `null` | Legacy boolean consulted when initializing `uiquality`. |
+| `webmframework` | `null` | Native code checks for a string. The UI offers `cef` and `native`. |
+
+The typings suggest menu values where known, including playback policies,
+quality presets and video frameworks. Strings remain open to other values.
+The simulator validates shapes and finite numbers without enforcing the
+installed UI's slider ranges or emulating the effects of those settings.
+
+<details>
+<summary>2.8.52 verification and native evidence</summary>
+
+On 2026-12-13 the simulator validator accepted all 59 extra fields inside a
+temporary web wallpaper. The probe compared keys and types locally, redacted
+dynamic names and returned no personal setting values. The 20 non-null string
+settings with known menu choices matched the installed menus. This checks one
+configuration, not every combination.
+
+The table gives REA static analysis references for `wallpaper64.exe` (SHA-256
+`8e346df5ccf973c93da492263bc265e20ea009cb2f1b82c726f43277ea22b489`).
+These addresses identify native readers on this build. The shipped
+`ui/dist/scripts/scripts.js` supplied additional evidence for rule editing,
+media IDs, monitor overrides, plugin options and menu choices.
+
+| Field | Function | REA evidence ID |
+| --- | --- | --- |
+| `anticrash` | `0x14000a0a0` | `ev_71667f470a7706b7cbebfdb4b225434efc218501bc321ca248eb38c2dcbad140` |
+| `apprules` | `0x140130e30` | `ev_4d7b498a475ae4d34496db1c71d922af3befa9c7c043b2dce82161ba54eded29` |
+| `browsetransition` | `0x1400754d0` | `ev_fd8cff7a0be1ce33f73fb9d662a2772c4335dfa1ce24696c3cbe284af15023c3` |
+| `location` | `0x1400464f0` | `ev_a514b4fdcd87a19305613901b27a393da67ad8933bb197a913b1d4b80736ae8c` |
+| `mediablocklist` | `0x1400c8810` | `ev_f0018e85934775a2f97ab056dadd63cbef3243cc8185f9af6469bf03c43b6a68` |
+| `monitormap` | `0x14012a9d0` | `ev_65e40a39989adcf0379e546bb76b4221a7f22e0d4fa194159731586a483427f4` |
+| `plugins` | `0x1400551d0` | `ev_38d629ffc5749ebe142e285f4e25b181f2d1381cb8bf2b5ac3f10e72a3ea9a18` |
+| `uieffects` | `0x140046df0` | `ev_a81da8c787a9498da545f8cac919c9f246a443de83bd704ac9704cb013ca02e1` |
+| `webmframework` | `0x14006bfc0` | `ev_80907e057c0afd17b33f8597d237fd5d1aa42fabce40aec09ce6b3b32d172e3e` |
+
+</details>
+
+## Evidence and limits
 
 On 2026-12-12 a temporary [named preview](https://help.wallpaperengine.io/en/functionality/cli.html)
 confirmed wallpaper mode, startup and partial changes, directory additions,

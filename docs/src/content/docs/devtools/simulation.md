@@ -83,7 +83,8 @@ A missing `wallpaperPropertyListener` produces visible feedback. Treat that as a
 
 | Control | Callback |
 | --- | --- |
-| FPS limit, 0–240 (`0` is unlimited) | `wallpaperPropertyListener.applyGeneralProperties({ fps, language })` |
+| FPS limit, 0–240 (`0` is unlimited) | `wallpaperPropertyListener.applyGeneralProperties` with FPS, language and any active extras |
+| Experimental settings | Replace the extra fields and send the resulting general settings |
 | Running / Paused | `wallpaperPropertyListener.setPaused(boolean)` |
 | Load LED plugin | `wallpaperPluginListener.onPluginLoaded('led', '0.0.0-dev')` |
 | Load iCUE plugin | `wallpaperPluginListener.onPluginLoaded('cue', '0.0.0-dev')` |
@@ -93,6 +94,41 @@ iCUE APIs. Device queries return its layout; color and RGB image calls update it
 simulated frame. It resets when the host adapter installs or tears down. This
 does not access hardware or emulate a manufacturer's layouts, SDK timing, or
 hardware failures.
+
+### Experimental settings
+
+Open **Runtime → Experimental settings** and choose **Insert example setting**
+to add a synthetic value for any of the [59 extra fields](../../reference/javascript-bridge/#extra-general-settings).
+Edit the JSON and click **Send settings**. The editor identifies malformed fields
+and keeps invalid drafts out of the callback. Sending replaces the entire set
+of extras. To remove them all, use **Clear draft** and then **Send settings**.
+The wallpaper receives a new object containing just FPS and language.
+
+To supply values at startup, set `devtools.experimentalGeneralProperties` in
+your Vite configuration. The default is an empty object.
+
+```ts
+import type { WallpaperExperimentalSettings } from 'wallpaper-engine';
+import { wallpaperEnginePlugin } from 'wallpaper-engine/plugin';
+
+const experimentalGeneralProperties = {
+  apprules: null,
+  browsetransition: { transition: 'random', transitiontime: 500, transitionpool: ['1', '3'] },
+  location: { videoaudiooutput: false },
+  plugins: { example: { enabled: true } },
+} satisfies WallpaperExperimentalSettings;
+
+wallpaperEnginePlugin({
+  title: 'Preview',
+  devtools: { experimentalGeneralProperties },
+});
+```
+
+Use fictional data. The dev server delivers the configuration to the browser.
+Runtime edits last for the current host page. FPS sends, **Replay all** and new
+listeners get fresh copies of the active fields. Reloading restores the Vite
+configuration. The simulator sends callback data only. It never writes to
+Wallpaper Engine, runs application rules or loads plugins from this object.
 
 ## Audio
 

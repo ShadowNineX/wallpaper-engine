@@ -29,6 +29,30 @@ afterEach(() => {
 });
 
 describe('bridge protocol schemas', () => {
+  it('accepts only validated experimental JSON and keeps dynamic keys out of patch paths', async () => {
+    const [{ applyHostPatch, CommandValidator, makeHostPatch }, { createBackend, executeCommand }] = await Promise.all([
+      import('../../src/bridge/protocol'),
+      import('../../src/bridge/backend'),
+    ]);
+    const action = (json: unknown) => ({ type: 'action', call: { name: 'applyExperimentalSettings', args: [json] } });
+    for (const invalid of ['{', '{}[]', '{"plugins":{"x":{"enabled":2}}}', '{"language":"test"}', '{"iconopacity":1e999}', {}, null])
+      expect(CommandValidator.Check(action(invalid))).toBe(false);
+    const json = '{"plugins":{"test/path~1":{"enabled":true}}}';
+    const backend = createBackend(createPinia(), () => undefined);
+    try {
+      const before = backend.snapshot();
+      executeCommand(backend.store, CommandValidator.Parse(action(json)));
+      const patch = makeHostPatch(before, backend.snapshot());
+      expect(patch).toEqual([{ type: 'update', path: '/state/experimentalSettingsJson', value: json }]);
+      expect(applyHostPatch(before, patch).state.experimentalSettingsJson).toBe(json);
+      executeCommand(backend.store, CommandValidator.Parse(action('{}')));
+      expect(backend.snapshot().state.experimentalSettingsJson).toBe('{}');
+    }
+    finally {
+      backend.dispose();
+    }
+  });
+
   it('rejects inherited values in an editable draft without mutating its source', async () => {
     vi.resetModules();
     const [{ makeDraft }, { useDevtoolsStore }] = await Promise.all([

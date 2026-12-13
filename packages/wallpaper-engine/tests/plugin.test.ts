@@ -1265,6 +1265,36 @@ describe('wallpaperEnginePlugin devtools hooks', () => {
     ).toBeNull();
   });
 
+  it('keeps experimental general properties in development only', async () => {
+    const experimentalGeneralProperties = { apprules: null, plugins: { example: { enabled: true, option: '</script>' } } };
+    const plugin = wallpaperEnginePlugin({ title: 'Preview', devtools: { experimentalGeneralProperties } });
+    expect(runGenerateBundle(plugin).project).toEqual(runGenerateBundle(wallpaperEnginePlugin({ title: 'Preview' })).project);
+    if (typeof plugin.load !== 'function' || typeof plugin.configResolved !== 'function')
+      throw new TypeError('Expected callable devtools hooks');
+    plugin.configResolved.call({} as never, { command: 'serve' } as never);
+    for (const id of ['\0virtual:wallpaper-engine/devtools', '\0virtual:wallpaper-engine/devtools-frontend']) {
+      const code = await plugin.load.call({} as never, id, {} as never);
+      if (typeof code !== 'string')
+        throw new TypeError('Expected devtools JavaScript');
+      expect(code).not.toContain('</script>');
+      const window = { __WE_DEVTOOLS_CONFIG__: {} };
+      runInNewContext(code, { window });
+      expect(window.__WE_DEVTOOLS_CONFIG__).toMatchObject({ experimentalGeneralProperties });
+    }
+  });
+
+  it('rejects untyped experimental settings before injecting the client', async () => {
+    const plugin = wallpaperEnginePlugin({
+      title: 'Invalid',
+      // @ts-expect-error The standard FPS control is separate.
+      devtools: { experimentalGeneralProperties: { fps: 1 } },
+    });
+    if (typeof plugin.load !== 'function' || typeof plugin.configResolved !== 'function')
+      throw new TypeError('Expected callable devtools hooks');
+    plugin.configResolved.call({} as never, { command: 'serve' } as never);
+    await expect(plugin.load.call({} as never, '\0virtual:wallpaper-engine/devtools', {} as never)).rejects.toThrow('fps');
+  });
+
   it.each([
     { name: 'automatic audio', supportsAudioProcessing: undefined, expected: true },
     { name: 'enabled audio', supportsAudioProcessing: true, expected: true },

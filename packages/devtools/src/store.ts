@@ -15,8 +15,9 @@ import type {
 import type { WallpaperPropertyDefinition } from '../../wallpaper-engine/src/types/project';
 import { defineStore } from 'pinia';
 import { reactive, ref } from 'vue';
+import { parseExperimentalSettings } from '../../wallpaper-engine/src/experimental-settings';
 import { invokeHostCallback } from './callbacks';
-import { hostLanguage, propDefs } from './config';
+import { cfg, hostLanguage, propDefs } from './config';
 import { releaseDevDirectory, releaseDevFile } from './dev-files';
 import { MEDIA_PLAYBACK_STOPPED } from './media';
 import { notify } from './notifications';
@@ -200,6 +201,9 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     createInitialDisplayPaths(),
   );
   const general = reactive({ fps: 60, paused: false });
+  // One replaceable snapshot keeps dynamic device/plugin keys out of Pinia's
+  // deep merge and bridge patch paths. Each callback receives fresh objects.
+  const experimentalSettingsJson = ref(JSON.stringify(cfg.experimentalGeneralProperties ?? {}));
   const directoryFiles = reactive<Record<string, string[]>>(createMutableRecord());
   const directorySelections = reactive<Record<string, DevDirectorySelection>>(
     createMutableRecord(),
@@ -236,6 +240,10 @@ export const useDevtoolsStore = defineStore('devtools', () => {
 
   // --- delivery helpers ---
 
+  function generalProperties() {
+    return { ...parseExperimentalSettings(experimentalSettingsJson.value), fps: general.fps, language: hostLanguage };
+  }
+
   function deliverAllProperties(showToast = true): void {
     const l = listenerFns.property;
     if (!l) {
@@ -247,7 +255,7 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     // Native startup can send fetchall entries before the property definitions.
     const directoriesDelivered = deliverSelectedDirectories(l, directorySelections);
     const propertiesDelivered = invokeHostCallback(() => l.applyUserProperties?.(userProperties), false);
-    const generalDelivered = invokeHostCallback(() => l.applyGeneralProperties?.({ fps: general.fps, language: hostLanguage }), false);
+    const generalDelivered = invokeHostCallback(() => l.applyGeneralProperties?.(generalProperties()), false);
     const pauseDelivered = invokeHostCallback(() => l.setPaused?.(general.paused), false);
     if (showToast) {
       notify(directoriesDelivered && propertiesDelivered && generalDelivered && pauseDelivered
@@ -440,6 +448,16 @@ export const useDevtoolsStore = defineStore('devtools', () => {
   }
 
   function applyFps(): void {
+    sendGeneralProperties(`FPS limit sent: ${general.fps === 0 ? 'unlimited' : general.fps}`);
+  }
+
+  function applyExperimentalSettings(json: string): void {
+    const settings = parseExperimentalSettings(json);
+    experimentalSettingsJson.value = JSON.stringify(settings);
+    sendGeneralProperties(Object.keys(settings).length ? 'Experimental settings sent.' : 'Experimental settings cleared.');
+  }
+
+  function sendGeneralProperties(message: string): void {
     if (!Number.isFinite(general.fps)) {
       notify('Enter a valid FPS limit before sending.');
       return;
@@ -449,8 +467,8 @@ export const useDevtoolsStore = defineStore('devtools', () => {
       notify('No applyGeneralProperties listener registered.');
       return;
     }
-    if (invokeHostCallback(() => listener.applyGeneralProperties?.({ fps: general.fps, language: hostLanguage })))
-      notify(`FPS limit sent: ${general.fps === 0 ? 'unlimited' : general.fps}`);
+    if (invokeHostCallback(() => listener.applyGeneralProperties?.(generalProperties())))
+      notify(message);
   }
 
   function applyPaused(paused: boolean): void {
@@ -512,6 +530,7 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     // wallpaper property state
     currentValues,
     general,
+    experimentalSettingsJson,
     directoryFiles,
     propertyDisplayPaths,
     directorySelections,
@@ -532,6 +551,7 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     clearDirectorySelection,
     deliverAllMedia,
     applyFps,
+    applyExperimentalSettings,
     applyPaused,
     firePluginLoaded,
     setMediaEnabled,

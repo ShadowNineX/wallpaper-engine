@@ -1,3 +1,4 @@
+import type { WallpaperExperimentalSettings } from '../../wallpaper-engine/src/types/experimental';
 import type {
   WallpaperLocalization,
   WallpaperPropertyDefinition,
@@ -8,6 +9,7 @@ export interface DevtoolsConfig {
   title?: string;
   language?: string;
   screensaver?: boolean;
+  experimentalGeneralProperties?: WallpaperExperimentalSettings;
   supportsAudioProcessing?: boolean;
   properties: Record<string, WallpaperPropertyDefinition>;
   localization: WallpaperLocalization;

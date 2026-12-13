@@ -71,11 +71,12 @@ function dispatchReady(
   sourceWindow: TestWindowSource,
   token: string,
   origin = window.location.origin,
+  version = 2,
 ): void {
   window.dispatchEvent(new MessageEvent('message', {
     data: {
       source: 'wallpaper-engine-devtools',
-      version: 1,
+      version,
       kind: 'ready',
       token,
     },
@@ -228,6 +229,7 @@ describe('devtools runtime bridge', () => {
     dispatchReady(dock, 'wrong-token');
     dispatchReady(source(), token);
     dispatchReady(dock, token, 'https://untrusted.example');
+    dispatchReady(dock, token, window.location.origin, 1);
     expect(dock.postMessage).not.toHaveBeenCalled();
 
     dispatchReady(dock, token);
@@ -235,7 +237,7 @@ describe('devtools runtime bridge', () => {
     expect(dock.postMessage).toHaveBeenCalledExactlyOnceWith(
       {
         source: 'wallpaper-engine-devtools',
-        version: 1,
+        version: 2,
         kind: 'connected',
       },
       window.location.origin,

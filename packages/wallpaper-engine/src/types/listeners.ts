@@ -117,7 +117,14 @@ export type WallpaperUserProperties = Record<
   WallpaperPropertyRuntimeValue | WallpaperPropertyRuntimeDescriptor
 >;
 
-/** App-level settings delivered by `wallpaperPropertyListener.applyGeneralProperties`. */
+/**
+ * Documented app settings delivered by `wallpaperPropertyListener.applyGeneralProperties`.
+ * To opt into version-specific extra fields, annotate the callback parameter with
+ * `WallpaperExperimentalGeneralProperties` from the package root.
+ *
+ * @example
+ * const settings: WallpaperGeneralProperties = { fps: 60, language: 'en-us' };
+ */
 export interface WallpaperGeneralProperties {
   /** Current FPS limit set by the user in Wallpaper Engine settings. `0` = unlimited. */
   fps?: number;

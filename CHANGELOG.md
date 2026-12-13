@@ -12,6 +12,7 @@ migration); tags are used where they exist.
 ### Added
 
 - Typed `wallpaperGetUtilities()`, optional general `language`, and development settings for locale and screensaver mode.
+- Opt-in `WallpaperExperimentalGeneralProperties` and `WallpaperExperimentalSettings` types for 59 extra settings observed in 2.8.52, with validated Vite examples and a Runtime editor.
 - A JavaScript bridge reference with 2.8.52 preview results, a clear-artwork simulator action and a portable demo build.
 
 ### Changed
