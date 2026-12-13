@@ -189,23 +189,23 @@ to exercise specific values. The package does not read your local profile.
 
 ### The nine values reported as objects
 
-JavaScript reports `typeof null` as `"object"`. The second check distinguished
-null, arrays and records. The middle column shows what the preview actually
-sent. The right column also includes formats inferred from native readers and
-the installed UI. The five null fields were tested with synthetic populated
-values in devtools. No settings were changed to force those cases in the host.
+JavaScript reports `typeof null` as `"object"`. The original wallpaper preview
+sent four records and five nulls. Two isolated native screensaver previews
+then delivered populated versions of all five fields. The middle column combines
+these observations. The right column also includes interpretations from the
+native readers and installed UI.
 
 | Key | Live preview | Experimental interpretation |
 | --- | --- | --- |
-| `anticrash` | `null` | Boolean flag checked at app startup. |
-| `apprules` | `null` | Array of rules with string `executable`, `condition`, `action` and optional `file`. A load action can refer to a wallpaper, playlist or profile. |
+| `anticrash` | `null`, `false`, `true` | Boolean flag checked at app startup. |
+| `apprules` | `null` or an array of rules with string `executable`, `condition` and `action` | A load action can also specify a wallpaper, playlist or profile in `file`. Only the pause rule was tested live. |
 | `browsetransition` | String `transition`, numeric `transitiontime` | Time is in milliseconds. The reader also accepts a legacy boolean transition. The `random` mode can use a `transitionpool` of string IDs. |
 | `location` | `{}` | The host copies the current monitor's entry from `usermonitors` and falls back to an empty record. The monitor UI sets a boolean `videoaudiooutput` override. This is separate from the global field of the same name. |
-| `mediablocklist` | `null` | Array of records with a string `appid`. Native code checks for an array. The UI supplies the entry shape. |
+| `mediablocklist` | `null` or an array of records with string `appid` | Names applications excluded from media integration. |
 | `monitormap` | Record keyed by monitor identifier | Each observed entry had six numbers, `absx`, `absy`, `relx`, `rely`, `location` and `timestamp`. The UI uses a different array for editing assignments. Timestamp units are unverified. |
 | `plugins` | Record keyed by plugin name with boolean `enabled` | Enabled is optional. The simulator also accepts plugin-specific boolean, numeric and string options. Other plugin schemas remain unverified. |
-| `uieffects` | `null` | Legacy boolean consulted when initializing `uiquality`. |
-| `webmframework` | `null` | Native code checks for a string. The UI offers `cef` and `native`. |
+| `uieffects` | `null`, `true`, `false` | Legacy boolean consulted when initializing `uiquality`. |
+| `webmframework` | `null`, `"cef"`, `"native"` | Selects the WebM playback framework. |
 
 The typings suggest menu values where known, including playback policies,
 quality presets and video frameworks. Strings remain open to other values.
@@ -218,8 +218,36 @@ installed UI's slider ranges or emulating the effects of those settings.
 On 2026-12-13 the simulator validator accepted all 59 extra fields inside a
 temporary web wallpaper. The probe compared keys and types locally, redacted
 dynamic names and returned no personal setting values. The 20 non-null string
-settings with known menu choices matched the installed menus. This checks one
-configuration, not every combination.
+settings with known menu choices matched the installed menus.
+
+The follow-up used a separate copy of the same host and CEF renderer with
+two synthetic configurations. Both native `applyGeneralProperties` callbacks
+contained 54 keys. The probe checked the five values against the inputs and
+ran the package validator on those fields. Both times `isScreensaver()`
+returned `true` and `isWallpaper()` returned `false`.
+
+| Input | First preview | Second preview |
+| --- | --- | --- |
+| `anticrash` | `false` | `true` |
+| `uieffects` | `true` | `false` |
+| `webmframework` | `"cef"` | `"native"` |
+
+Both previews delivered these exact arrays. The probe used fictional names
+to check callback values without triggering a rule or blocking a real player.
+
+```json
+{
+  "apprules": [
+    { "executable": "we-verify-7af129.exe", "condition": "running", "action": "pause" }
+  ],
+  "mediablocklist": [{ "appid": "WE.Example.Ignore.7af129" }]
+}
+```
+
+The preview setup follows the native path at `0x14001E9B0`
+(`ev_212c2368b1e3f00b26fda7db644e9c0160c4803a182d3d294d3734a0b99785c2`).
+These checks cover delivery to JavaScript. They do not establish the effect
+of each setting or imply that switching modes changes the values.
 
 The table gives REA static analysis references for `wallpaper64.exe` (SHA-256
 `8e346df5ccf973c93da492263bc265e20ea009cb2f1b82c726f43277ea22b489`).
@@ -255,7 +283,7 @@ general settings at `0x14001FDA0` and the injected script at `0x14011B6A0`.
 The lighting descriptor in `plugins/led/ledextensions64.dll` was at
 `0x1800917E0`. Addresses are specific to these builds.
 
-This check did not validate physical RGB output, a live screensaver,
+This check did not validate physical RGB output, Windows idle activation,
 every media player or other renderer versions. A
 limited string search in `edgewallpaper64.exe` could not establish its API.
 See [API coverage](../web-api-coverage/) for simulator limits and the earlier

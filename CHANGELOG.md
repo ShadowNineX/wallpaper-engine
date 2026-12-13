@@ -9,10 +9,12 @@ migration); tags are used where they exist.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
 ### Added
 
 - Typed `wallpaperGetUtilities()`, optional general `language`, and development settings for locale and screensaver mode.
-- Opt-in `WallpaperExperimentalGeneralProperties` and `WallpaperExperimentalSettings` types for 59 extra settings observed in 2.8.52, with validated Vite examples and a Runtime editor.
+- Opt-in `WallpaperExperimentalGeneralProperties` and `WallpaperExperimentalSettings` types for 59 extra settings observed in 2.8.52, with validated Vite examples and a Runtime editor. Native screensaver previews confirmed populated values for all five fields that were null in wallpaper mode.
 - A JavaScript bridge reference with 2.8.52 preview results, a clear-artwork simulator action and a portable demo build.
 
 ### Changed
@@ -424,7 +426,8 @@ migration); tags are used where they exist.
   canvas encoding, and FPS-limited animation loops.
 - Added an example wallpaper, automated tests, build configuration, and CI.
 
-[Unreleased]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/ShadowNineX/wallpaper-engine/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.6.0...v2.0.0
 [1.6.0]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.3.2...v1.4.0

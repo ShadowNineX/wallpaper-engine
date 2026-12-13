@@ -19,6 +19,19 @@ describe('experimental general settings', () => {
     listener.applyGeneralProperties({});
   });
 
+  // Exact values returned by the two isolated 2.8.52 screensaver previews.
+  it.each([
+    { anticrash: false, uieffects: true, webmframework: 'cef' },
+    { anticrash: true, uieffects: false, webmframework: 'native' },
+  ])('preserves the five populated fields with WebM framework $webmframework', (options) => {
+    const settings = {
+      ...options,
+      apprules: [{ executable: 'we-verify-7af129.exe', condition: 'running', action: 'pause' }],
+      mediablocklist: [{ appid: 'WE.Example.Ignore.7af129' }],
+    } satisfies WallpaperExperimentalSettings;
+    expect(parseExperimentalSettings(JSON.stringify(settings))).toStrictEqual(settings);
+  });
+
   it('round-trips all 59 synthetic fields and the observed nullable and empty states', () => {
     expect(Object.keys(experimentalExamples)).toHaveLength(59);
     for (const settings of [
