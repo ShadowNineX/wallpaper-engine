@@ -44,7 +44,68 @@ const defaultProperties = {
   wec_hue: { value: 50 },
 };
 
+function startupSnapshot(speed: number) {
+  return expect.objectContaining({
+    ...Object.fromEntries(Object.entries(defaultProperties).map(([name, value]) => [name, expect.objectContaining(value)])),
+    _d0: { type: 'divider', order: 0 },
+    speed: { type: 'slider', text: 'Speed', value: speed, min: 0, max: 5, order: 100 },
+    gallery: { type: 'directory', text: 'Gallery', value: 'C:/gallery', mode: 'fetchall', order: 101 },
+  });
+}
+
 describe('wallpaper Engine host globals', () => {
+  it.each([false, true])('exposes stable complementary mode queries for screensaver=%s and restores the host', async (screensaver) => {
+    const config = window.__WE_DEVTOOLS_CONFIG__!;
+    config.screensaver = screensaver;
+    config.language = 'de-de';
+    config.localization = { 'en-us': { ui_title: 'Title' }, 'de-de': { ui_title: 'Titel' } };
+    const previous = window.wallpaperGetUtilities;
+    const { installGlobals } = await import('../src/globals');
+    const { tr } = await import('../src/config');
+    const remove = installGlobals();
+    try {
+      const utilities = window.wallpaperGetUtilities();
+      config.screensaver = !screensaver;
+      expect(utilities.isScreensaver()).toBe(screensaver);
+      expect(window.wallpaperGetUtilities().isWallpaper()).toBe(!screensaver);
+      expect(tr('ui_title')).toBe('Titel');
+      const applyGeneralProperties = vi.fn();
+      window.wallpaperPropertyListener = { applyGeneralProperties };
+      await Promise.resolve();
+      expect(applyGeneralProperties).toHaveBeenCalledExactlyOnceWith({ fps: 60, language: 'de-de' });
+    }
+    finally {
+      remove();
+    }
+    expect(window.wallpaperGetUtilities).toBe(previous);
+  });
+
+  it('coalesces repeated registration of the same function and omits stopped playback at startup', async () => {
+    const { useDevtoolsStore } = await installFreshGlobals();
+    const store = useDevtoolsStore();
+    store.mediaActive = true;
+    const status = vi.fn();
+    const playback = vi.fn();
+    window.wallpaperRegisterMediaStatusListener(status);
+    window.wallpaperRegisterMediaStatusListener(status);
+    window.wallpaperRegisterMediaPlaybackListener(playback);
+    await Promise.resolve();
+    expect(status).toHaveBeenCalledExactlyOnceWith({ enabled: true });
+    expect(playback).not.toHaveBeenCalled();
+    store.sendMediaPlayback(window.wallpaperMediaIntegration.PLAYBACK_STOPPED);
+    expect(playback).toHaveBeenCalledExactlyOnceWith({ state: window.wallpaperMediaIntegration.PLAYBACK_STOPPED });
+  });
+
+  it('discards pending random file requests after teardown', async () => {
+    const { installGlobals } = await import('../src/globals');
+    const remove = installGlobals();
+    const callback = vi.fn();
+    window.wallpaperRequestRandomFileForProperty('missing', callback);
+    remove();
+    await Promise.resolve();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
   it('captures a property listener and replays documented initial state', async () => {
     const { useDevtoolsStore } = await installFreshGlobals();
     const applyUserProperties = vi.fn();
@@ -60,8 +121,8 @@ describe('wallpaper Engine host globals', () => {
 
     const store = useDevtoolsStore();
     expect(store.listenerCounts.property).toBe(true);
-    expect(applyUserProperties).toHaveBeenCalledWith({ ...defaultProperties, speed: { value: 2 } });
-    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60 });
+    expect(applyUserProperties).toHaveBeenCalledWith(startupSnapshot(2));
+    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60, language: 'en-us' });
     expect(setPaused).toHaveBeenCalledWith(false);
   });
 
@@ -132,6 +193,7 @@ describe('wallpaper Engine host globals', () => {
     const { listenerFns, useDevtoolsStore } = await installFreshGlobals();
     const store = useDevtoolsStore();
     store.mediaActive = true;
+    store.lastPlaybackState = window.wallpaperMediaIntegration.PLAYBACK_PLAYING;
     const first = vi.fn();
     const latest = vi.fn();
 
@@ -164,6 +226,7 @@ describe('wallpaper Engine host globals', () => {
   ] as const)('replaces retained %s callbacks during immediate reinstallation', async (_name, register) => {
     const { useDevtoolsStore } = await installFreshGlobals();
     useDevtoolsStore().mediaActive = true;
+    useDevtoolsStore().lastPlaybackState = window.wallpaperMediaIntegration.PLAYBACK_PAUSED;
     const retained = vi.fn();
     const latest = vi.fn();
 
@@ -193,8 +256,8 @@ describe('wallpaper Engine host globals', () => {
     await Promise.resolve();
 
     expect(first.applyUserProperties).not.toHaveBeenCalled();
-    expect(latest.applyUserProperties).toHaveBeenCalledExactlyOnceWith({ ...defaultProperties, speed: { value: 2 } });
-    expect(latest.applyGeneralProperties).toHaveBeenCalledExactlyOnceWith({ fps: 60 });
+    expect(latest.applyUserProperties).toHaveBeenCalledExactlyOnceWith(startupSnapshot(2));
+    expect(latest.applyGeneralProperties).toHaveBeenCalledExactlyOnceWith({ fps: 60, language: 'en-us' });
     expect(latest.setPaused).toHaveBeenCalledExactlyOnceWith(false);
   });
 
@@ -235,7 +298,7 @@ describe('wallpaper Engine host globals', () => {
     await Promise.resolve();
 
     expect(simulator.listenerCounts).toMatchObject({ property: true, audio: 1 });
-    expect(applyUserProperties).toHaveBeenCalledExactlyOnceWith({ ...defaultProperties, speed: { value: 4 } });
+    expect(applyUserProperties).toHaveBeenCalledExactlyOnceWith(startupSnapshot(4));
     expect(useDevtoolsStore(wallpaperPinia).listenerCounts).toMatchObject({ property: false, audio: 0 });
   });
 
@@ -285,7 +348,7 @@ describe('wallpaper Engine host globals', () => {
     await Promise.resolve();
 
     expect(first.applyUserProperties).not.toHaveBeenCalled();
-    expect(latest.applyUserProperties).toHaveBeenCalledExactlyOnceWith({ ...defaultProperties, speed: { value: 2 } });
+    expect(latest.applyUserProperties).toHaveBeenCalledExactlyOnceWith(startupSnapshot(2));
   });
 
   it('restores original globals after multiple installations are cleaned up', async () => {
@@ -297,7 +360,7 @@ describe('wallpaper Engine host globals', () => {
     const listener = vi.fn();
     window.wallpaperPropertyListener = { applyUserProperties: listener };
     await Promise.resolve();
-    expect(listener).toHaveBeenCalledExactlyOnceWith({ ...defaultProperties, speed: { value: 2 } });
+    expect(listener).toHaveBeenCalledExactlyOnceWith(startupSnapshot(2));
 
     removeLatest();
     removeFirst();
@@ -432,6 +495,8 @@ describe('wallpaper Engine host globals', () => {
     const callback = vi.fn();
 
     window.wallpaperRequestRandomFileForProperty('random', callback);
+    expect(callback).not.toHaveBeenCalled();
+    await Promise.resolve();
 
     expect(callback).toHaveBeenCalledWith('random', 'C:/two.jpg');
   });
@@ -447,6 +512,8 @@ describe('wallpaper Engine host globals', () => {
     const callback = vi.fn();
 
     window.wallpaperRequestRandomFileForProperty(name, callback);
+    expect(callback).not.toHaveBeenCalled();
+    await Promise.resolve();
 
     expect(callback).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenCalledWith(name, '');
@@ -463,6 +530,7 @@ describe('wallpaper Engine host globals', () => {
 
     expect(() => window.wallpaperRequestRandomFileForProperty('random', callback)).not.toThrow();
 
+    await Promise.resolve();
     expect(error).toHaveBeenCalledWith('[WE Dev] random file callback threw', expect.any(Error));
   });
 

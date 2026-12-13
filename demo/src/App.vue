@@ -85,9 +85,7 @@ const backgroundSource = ref<BackgroundSource>(
 const customImage = ref(properties.customimage.value);
 const customVideo = ref(properties.customvideo.value);
 const randomImageDirectory = ref(properties.randomimages.value);
-const imageGalleryDirectory = ref(properties.imagegallery.value);
 const randomVideoDirectory = ref(properties.randomvideos.value);
-const videoGalleryDirectory = ref(properties.videogallery.value);
 const galleryInterval = ref(properties.galleryinterval.value);
 
 const randomImage = ref("");
@@ -300,7 +298,8 @@ function updateDirectoryFiles(
   const target = getDirectoryFilesTarget(propertyName);
   if (!target) return;
   target.value = [...new Set([...target.value, ...changedFiles])].sort();
-  galleryIndex.value %= Math.max(1, target.value.length);
+  if (propertyName === backgroundSource.value)
+    galleryIndex.value %= Math.max(1, target.value.length);
 }
 
 function removeDirectoryFiles(
@@ -311,7 +310,8 @@ function removeDirectoryFiles(
   if (!target) return;
   const removed = new Set(removedFiles);
   target.value = target.value.filter((path) => !removed.has(path));
-  galleryIndex.value %= Math.max(1, target.value.length);
+  if (propertyName === backgroundSource.value)
+    galleryIndex.value %= Math.max(1, target.value.length);
 }
 
 /**
@@ -922,20 +922,20 @@ function applyBackgroundProperties(values: PropertyUpdate): void {
     randomImageDirectory.value = values.randomimages.value;
     randomImage.value = "";
   }
-  if (values.imagegallery) {
-    imageGalleryDirectory.value = values.imagegallery.value;
+  // The host can deliver fetchall entries before the folder property. File
+  // callbacks own membership, including incremental refreshes of the same path.
+  if (values.imagegallery?.value === "") {
     imageGallery.value = [];
-    galleryIndex.value = 0;
+    if (backgroundSource.value === "imagegallery") galleryIndex.value = 0;
   }
   if (values.randomvideos) {
     randomFileRequests.randomvideos++;
     randomVideoDirectory.value = values.randomvideos.value;
     randomVideo.value = "";
   }
-  if (values.videogallery) {
-    videoGalleryDirectory.value = values.videogallery.value;
+  if (values.videogallery?.value === "") {
     videoGallery.value = [];
-    galleryIndex.value = 0;
+    if (backgroundSource.value === "videogallery") galleryIndex.value = 0;
   }
   if (values.backgroundsource) {
     backgroundSource.value = values.backgroundsource.value as BackgroundSource;
@@ -998,6 +998,15 @@ globalThis.wallpaperPropertyListener = {
   userDirectoryFilesRemoved: removeDirectoryFiles,
 } satisfies WallpaperPropertyListenerOf<typeof properties>;
 
+function clearMediaArtwork(): void {
+  mediaThumbnail.value = "";
+  mediaPrimary.value = "";
+  mediaSecondary.value = "";
+  mediaTertiary.value = "";
+  mediaText.value = "";
+  mediaHighContrast.value = "";
+}
+
 if (typeof globalThis.wallpaperRegisterMediaStatusListener === "function") {
   globalThis.wallpaperRegisterMediaStatusListener((event) => {
     const statusChanged = mediaEnabled.value !== event.enabled;
@@ -1013,12 +1022,7 @@ if (typeof globalThis.wallpaperRegisterMediaStatusListener === "function") {
     mediaAlbum.value = "";
     mediaAlbumArtist.value = "";
     mediaGenres.value = "";
-    mediaThumbnail.value = "";
-    mediaPrimary.value = "";
-    mediaSecondary.value = "";
-    mediaTertiary.value = "";
-    mediaText.value = "";
-    mediaHighContrast.value = "";
+    clearMediaArtwork();
     timelinePosition.value = 0;
     timelineDuration.value = 0;
     playbackState.value =
@@ -1048,7 +1052,11 @@ if (typeof globalThis.wallpaperRegisterMediaPropertiesListener === "function") {
 
 if (typeof globalThis.wallpaperRegisterMediaThumbnailListener === "function") {
   globalThis.wallpaperRegisterMediaThumbnailListener((event) => {
-    mediaThumbnail.value = event.thumbnail ?? "";
+    if (!event.thumbnail || event.thumbnail.endsWith(",")) {
+      clearMediaArtwork();
+      return;
+    }
+    mediaThumbnail.value = event.thumbnail;
     mediaPrimary.value = event.primaryColor ?? "";
     mediaSecondary.value = event.secondaryColor ?? "";
     mediaTertiary.value = event.tertiaryColor ?? "";

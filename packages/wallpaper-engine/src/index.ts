@@ -32,6 +32,7 @@ export type {
   WallpaperSliderValue,
   WallpaperTextValue,
   WallpaperUserProperties,
+  WallpaperUtilities,
 } from './types/listeners';
 
 // Types for project.json structure

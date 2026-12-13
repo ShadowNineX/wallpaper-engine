@@ -12,12 +12,12 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.41.11",
-    "astro": "^7.4.0"
+    "@astrojs/starlight": "^0.43.3",
+    "astro": "^7.5.1"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^9.5.1",
-    "@astrojs/check": "^0.9.10",
+    "@antfu/eslint-config": "^10.0.0",
+    "@astrojs/check": "^0.9.12",
     "typescript": "~6.0.3"
   }
 }

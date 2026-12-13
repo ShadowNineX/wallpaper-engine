@@ -108,7 +108,7 @@ export interface WallpaperTextInputProperty extends WallpaperPropertyBase {
 
 /**
  * File selector property. Lets users import a single image or video file.
- * The runtime `value` path must be prefixed with `"file:///"` before use as a URL.
+ * Pass a non-empty runtime `value` to `toFileUrl` in `wallpaper-engine/helpers`.
  */
 export interface WallpaperFileProperty extends WallpaperPropertyBase {
   type: 'file';

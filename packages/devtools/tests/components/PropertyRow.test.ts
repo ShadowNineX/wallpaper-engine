@@ -239,7 +239,7 @@ describe('propertyRow', () => {
     }
   });
 
-  it('uses the Nuxt select and sends combo value plus display text', async () => {
+  it('shows the selected label and sends only the changed combo value', async () => {
     const [{ PropertyRow, listenerFns }, { default: USelect }] = await Promise.all([
       loadPropertyRow(),
       import('@nuxt/ui/components/Select.vue'),
@@ -256,8 +256,9 @@ describe('propertyRow', () => {
     await flushPromises();
 
     expect(applyUserProperties).toHaveBeenCalledWith({
-      mode: { value: 'wave', text: 'Silk wave' },
+      mode: { value: 'wave' },
     });
+    expect(select.get('button#mode').text()).toContain('Silk wave');
     expect(wrapper.get('button#mode').attributes('role')).toBe('combobox');
   });
 
@@ -402,7 +403,7 @@ describe('propertyRow', () => {
       undefined,
       'directory-1',
     );
-    expect(applyUserProperties).not.toHaveBeenCalled();
+    expect(applyUserProperties).toHaveBeenLastCalledWith({ gallery: { value: 'Gallery' } });
     expect(changed).toHaveBeenNthCalledWith(1, 'gallery', [
       'blob:http://localhost/file-1',
     ]);
@@ -418,6 +419,7 @@ describe('propertyRow', () => {
 
     await wrapper.get('[data-clear-path]').trigger('click');
 
+    expect(applyUserProperties).toHaveBeenLastCalledWith({ gallery: { value: '' } });
     expect(removed).toHaveBeenNthCalledWith(2, 'gallery', [
       'blob:http://localhost/file-2',
     ]);

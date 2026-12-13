@@ -29,6 +29,31 @@ afterEach(() => {
 });
 
 describe('bridge backend', () => {
+  it('suspends audio delivery while paused and resumes the same generator', async () => {
+    vi.resetModules();
+    const { createBackend, executeCommand } = await import('../../src/bridge/backend');
+    const { audioSettings } = await import('../../src/audio');
+    vi.useFakeTimers();
+    const backend = createBackend(createPinia(), () => undefined);
+    try {
+      const audio = vi.fn();
+      window.wallpaperRegisterAudioListener(audio);
+      executeCommand(backend.store, { type: 'audio', mode: 'sine', settings: { ...audioSettings } });
+      vi.advanceTimersByTime(34);
+      expect(audio).toHaveBeenCalledOnce();
+      executeCommand(backend.store, { type: 'action', call: { name: 'applyPaused', args: [true] } });
+      vi.advanceTimersByTime(330);
+      expect(audio).toHaveBeenCalledOnce();
+      executeCommand(backend.store, { type: 'action', call: { name: 'applyPaused', args: [false] } });
+      vi.advanceTimersByTime(34);
+      expect(audio).toHaveBeenCalledTimes(2);
+    }
+    finally {
+      backend.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it('redacts private file URLs when display metadata is missing', async () => {
     const { createBackend } = await import('../../src/bridge/backend');
     const backend = createBackend(createPinia(), () => undefined);

@@ -149,6 +149,10 @@ describe('published package consumers', () => {
           import { DefaultWEProps, createAverageColorExtractor, parseWallpaperColor } from 'wallpaper-engine/helpers';
           type RemovedDefinition = LegacyDefaultWEProps;
           const defaults: Required<DefaultWEPropertyDefinitions> = DefaultWEProps;
+          const mode: import('wallpaper-engine').WallpaperUtilities = wallpaperGetUtilities();
+          const screensaver: boolean = mode.isScreensaver();
+          const desktop: boolean = window.wallpaperGetUtilities().isWallpaper();
+          const globalDesktop: boolean = globalThis.wallpaperGetUtilities().isWallpaper();
           const divider: DefaultWEPropertyDefinitions['_d0'] = defaults._d0;
           const metadata: WallpaperMediaPropertiesEvent = { title: '', artist: '', subTitle: '', albumTitle: '', albumArtist: '', genres: '', contentType: '' };
           function readMetadataText(event: WallpaperMediaPropertiesEvent) {

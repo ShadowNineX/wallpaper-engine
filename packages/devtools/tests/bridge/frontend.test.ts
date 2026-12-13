@@ -402,7 +402,7 @@ describe('bridge frontend', () => {
     const checkpoint = commandMessages(port).find(message => (message.command as { type?: string } | undefined)?.type === 'checkpoint');
     const id = checkpoint?.id;
     if (typeof id !== 'number')
-      throw new Error('Checkpoint request was not sent.');
+      throw new TypeError('Checkpoint request was not sent.');
     port.receive({ kind: 'result', id });
     const remote = Value.Clone(initial.snapshot);
     remote.state.general.fps = 30;
@@ -648,7 +648,7 @@ describe('bridge frontend', () => {
     const request = commandMessages(port).find(message => (message.command as { type?: string } | undefined)?.type === 'shell');
     const id = request?.id;
     if (typeof id !== 'number')
-      throw new Error('Separate-window request was not sent.');
+      throw new TypeError('Separate-window request was not sent.');
     port.receive({ kind: 'result', id, error: 'Host rejected the request.' });
     expect(open).toHaveBeenCalledTimes(1);
     expect(commandMessages(port)).toContainEqual(expect.objectContaining({ command: { type: 'shell', action: 'detach', token: '00000000-0000-4000-8000-000000000000' } }));

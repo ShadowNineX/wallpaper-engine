@@ -16,7 +16,7 @@ import type { WallpaperPropertyDefinition } from '../../wallpaper-engine/src/typ
 import { defineStore } from 'pinia';
 import { reactive, ref } from 'vue';
 import { invokeHostCallback } from './callbacks';
-import { propDefs, tr } from './config';
+import { hostLanguage, propDefs } from './config';
 import { releaseDevDirectory, releaseDevFile } from './dev-files';
 import { MEDIA_PLAYBACK_STOPPED } from './media';
 import { notify } from './notifications';
@@ -72,11 +72,6 @@ function wrapValue(
   def: RuntimePropertyDefinition,
   raw: unknown,
 ): WallpaperPropertyRuntimeValue {
-  if (def.type === 'combo') {
-    const v = stringifyValue(raw);
-    const found = def.options.find(o => o.value === v);
-    return { value: v, text: tr(found?.label ?? v) };
-  }
   if (def.type === 'bool')
     return { value: Boolean(raw) };
   if (def.type === 'slider')
@@ -109,18 +104,16 @@ function isFetchAllDirectory(key: string): boolean {
   return def?.type === 'directory' && def.mode === 'fetchall';
 }
 
-function clonePropertyValue(
-  value: WallpaperPropertyRuntimeValue,
-): WallpaperPropertyRuntimeValue {
-  return { ...value } as WallpaperPropertyRuntimeValue;
-}
-
-function collectDeliverableProperties(values: RuntimePropertyValues): WallpaperUserProperties {
-  return Object.fromEntries(
-    Object.entries(values)
-      .filter(([key]) => !isFetchAllDirectory(key))
-      .map(([key, value]) => [key, clonePropertyValue(value)]),
-  ) as WallpaperUserProperties;
+function startupProperties(values: RuntimePropertyValues): WallpaperUserProperties {
+  // The host sends definitions once, including layout and combo options.
+  // Never expose the simulator's mutable definitions to wallpaper code.
+  const properties: WallpaperUserProperties = structuredClone(propDefs);
+  for (const [key, current] of Object.entries(values)) {
+    const property = properties[key];
+    if (property && 'value' in property)
+      property.value = current.value;
+  }
+  return properties;
 }
 
 function deliverSelectedDirectories(
@@ -250,26 +243,25 @@ export const useDevtoolsStore = defineStore('devtools', () => {
         notify('No property listener registered.');
       return;
     }
-    const userProperties = collectDeliverableProperties(currentValues);
-    let succeeded = invokeHostCallback(() => l.applyUserProperties?.(userProperties), false);
-    succeeded = deliverSelectedDirectories(l, directorySelections) && succeeded;
-    const generalDelivered = invokeHostCallback(() => l.applyGeneralProperties?.({ fps: general.fps }), false);
+    const userProperties = startupProperties(currentValues);
+    // Native startup can send fetchall entries before the property definitions.
+    const directoriesDelivered = deliverSelectedDirectories(l, directorySelections);
+    const propertiesDelivered = invokeHostCallback(() => l.applyUserProperties?.(userProperties), false);
+    const generalDelivered = invokeHostCallback(() => l.applyGeneralProperties?.({ fps: general.fps, language: hostLanguage }), false);
     const pauseDelivered = invokeHostCallback(() => l.setPaused?.(general.paused), false);
     if (showToast) {
-      notify(succeeded && generalDelivered && pauseDelivered
+      notify(directoriesDelivered && propertiesDelivered && generalDelivered && pauseDelivered
         ? 'Startup state replayed.'
         : 'Some wallpaper callbacks failed. Check the browser console for details.');
     }
   }
 
   function deliverProperty(key: string): void {
-    if (isFetchAllDirectory(key))
-      return;
     const v = currentValues[key];
     if (!v)
       return;
     invokeHostCallback(() => listenerFns.property?.applyUserProperties?.({
-      [key]: clonePropertyValue(v),
+      [key]: { ...v },
     }));
   }
 
@@ -300,14 +292,8 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     for (const key of Object.keys(directorySelections))
       delete directorySelections[key];
 
-    const userProperties = Object.fromEntries(
-      Object.entries(defaults)
-        .filter(([key]) => !isFetchAllDirectory(key))
-        .map(([key, value]) => [key, clonePropertyValue(value)]),
-    ) as WallpaperUserProperties;
-
     try {
-      listenerFns.property?.applyUserProperties?.(userProperties);
+      listenerFns.property?.applyUserProperties?.(structuredClone(defaults));
     }
     catch (error) {
       console.error('[WE Dev] property listener threw', error);
@@ -414,10 +400,9 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     if (value)
       value.value = selection.path;
 
-    if (definition.mode === 'ondemand') {
-      deliverProperty(key);
+    deliverProperty(key);
+    if (definition.mode === 'ondemand')
       return { addedOrChanged: [], removed: [] };
-    }
     return notifyDirectoryChanges(key, previous, selection);
   }
 
@@ -434,10 +419,9 @@ export const useDevtoolsStore = defineStore('devtools', () => {
     if (value)
       value.value = '';
 
-    if (definition.mode === 'ondemand') {
-      deliverProperty(key);
+    deliverProperty(key);
+    if (definition.mode === 'ondemand')
       return { addedOrChanged: [], removed: [] };
-    }
     return notifyDirectoryChanges(key, previous, undefined);
   }
 
@@ -465,7 +449,7 @@ export const useDevtoolsStore = defineStore('devtools', () => {
       notify('No applyGeneralProperties listener registered.');
       return;
     }
-    if (invokeHostCallback(() => listener.applyGeneralProperties?.({ fps: general.fps })))
+    if (invokeHostCallback(() => listener.applyGeneralProperties?.({ fps: general.fps, language: hostLanguage })))
       notify(`FPS limit sent: ${general.fps === 0 ? 'unlimited' : general.fps}`);
   }
 

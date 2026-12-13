@@ -22,9 +22,7 @@ function onCombo(selected: string): void {
   const current = runtimeValue.value;
   if (!current)
     return;
-  const option = props.def.options.find(item => item.value === selected);
   current.value = selected;
-  current.text = option ? tr(option.label) : selected;
   store.deliverProperty(props.propKey);
 }
 </script>

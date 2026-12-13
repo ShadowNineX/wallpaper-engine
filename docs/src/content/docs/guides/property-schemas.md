@@ -66,7 +66,7 @@ binds `property.icon` on the property-label icon element. Its
 | `colorProperty()` | `value: string` | Normalized `"R G B"` string; channels are 0–1 |
 | `sliderProperty()` | `value`, `min`, `max`; optional `fraction`, `precision`, `step` | `number` |
 | `boolProperty()` | `value: boolean` | `boolean` |
-| `comboProperty()` | `value: string`, `options: { label, value }[]` | Selected hidden `value` plus display `text` |
+| `comboProperty()` | `value: string`, `options: { label, value }[]` | Selected `value` with optional control title `text` and `options` |
 | `textInputProperty()` | `value: string` | `string` |
 | `fileProperty()` | `value: string`; optional `fileType: 'image' \| 'video'` | Native path or simulator `blob:` URL |
 | `directoryProperty()` | `value: string`, `mode: 'ondemand' \| 'fetchall'`; optional `fileType` | Directory path; files arrive through mode-specific callbacks |
@@ -125,6 +125,8 @@ const style = comboProperty({
   ],
 });
 ```
+
+The optional runtime `text` names the dropdown. Find the selected label with `style.options.find(option => option.value === selected)?.label`.
 
 `label` is editor-visible and may be a localization token. `value` is the hidden string delivered at runtime. TypeScript intentionally keeps combo values as `string`; narrow application-specific choices after validation.
 

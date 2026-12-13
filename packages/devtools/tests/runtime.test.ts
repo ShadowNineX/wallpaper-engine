@@ -126,8 +126,10 @@ beforeEach(() => {
   vi.stubGlobal('MessageChannel', TestMessageChannel);
   vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
-  vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation((value: string) => {
+  vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLIFrameElement, value: string) {
     assignedIframeSrc = new URL(value, window.location.href).href;
+    // Keep Happy DOM local while the test drives the channel handshake.
+    this.srcdoc = '<!doctype html>';
   });
 });
 
@@ -209,7 +211,8 @@ describe('devtools runtime bridge', () => {
     expect(new URL(frameUrl(frame)).pathname).toBe('/dev/__wallpaper-engine-devtools__/');
     expect(new URL(frameUrl(frame)).search).toBe('');
     expect(sessionToken(frame)).toHaveLength(36);
-    expect(listener.applyUserProperties).toHaveBeenCalledExactlyOnceWith({
+    expect(listener.applyUserProperties).toHaveBeenCalledOnce();
+    expect(listener.applyUserProperties.mock.calls[0]?.[0]).toMatchObject({
       ...builtInValues,
       speed: { value: 2 },
     });

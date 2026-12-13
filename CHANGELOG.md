@@ -9,6 +9,23 @@ migration); tags are used where they exist.
 
 ## [Unreleased]
 
+### Added
+
+- Typed `wallpaperGetUtilities()`, optional general `language`, and development settings for locale and screensaver mode.
+- A JavaScript bridge reference with 2.8.52 preview results, a clear-artwork simulator action and a portable demo build.
+
+### Changed
+
+- **Breaking for combo consumers** — `WallpaperComboValue.text` is optional and identifies the control. Look up the selected label by `value` in the schema options. All editable property types allow optional startup metadata.
+- Updated workspace dependencies, including Vite, Vue, Vitest and Astro. Kept the published package free of runtime dependencies.
+
+### Fixed
+
+- Fixed display conditions involving missing keys, signed numbers, text methods, short-circuit evaluation and ternaries.
+- Replay includes layout metadata, combo options and both directory modes. Ordinary edits carry only the changed value. The demo retains gallery files delivered before folder settings.
+- Simulator audio pauses with the wallpaper. Replaced listeners and disposed hosts no longer receive pending startup events or random-file replies. Stopped playback no longer produces a spurious initial event on registration.
+- The demo clears stale artwork and palette colors when a player sends an empty PNG data URL.
+
 ## [1.6.0] - 2026-10-23
 
 ### Changed

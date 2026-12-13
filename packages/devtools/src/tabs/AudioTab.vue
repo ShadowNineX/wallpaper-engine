@@ -3,7 +3,7 @@ import type { Component } from 'vue';
 import type { AudioMode, AudioSettings } from '../audio';
 import UButton from '@nuxt/ui/components/Button.vue';
 import { storeToRefs } from 'pinia';
-import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue';
+import { computed, shallowRef, watchPostEffect } from 'vue';
 import ArrowsLeftRight from '~icons/ph/arrows-left-right-duotone';
 import Heartbeat from '~icons/ph/heartbeat-duotone';
 import SpeakerSlash from '~icons/ph/speaker-slash-duotone';
@@ -21,7 +21,7 @@ import CallbackStatus from '../components/CallbackStatus.vue';
 import RangeSlider from '../components/RangeSlider.vue';
 import { useDevtoolsStore } from '../store';
 
-const { listenerCounts } = storeToRefs(useDevtoolsStore());
+const { general, listenerCounts } = storeToRefs(useDevtoolsStore());
 const modes: Array<{
   value: AudioMode;
   description: string;
@@ -180,7 +180,7 @@ const activeModeDescription = computed(
 );
 const audioListenerLabel = computed(() => `${listenerCounts.value.audio} registered audio ${listenerCounts.value.audio === 1 ? 'listener' : 'listeners'}`);
 const spectrumCanRender = computed(
-  () => audioState.mode !== 'off' && listenerCounts.value.audio > 0,
+  () => audioState.mode !== 'off' && listenerCounts.value.audio > 0 && !general.value.paused,
 );
 const spectrumStatus = computed(() => {
   if (audioState.mode === 'off') {
@@ -195,6 +195,14 @@ const spectrumStatus = computed(() => {
     return {
       label: 'Waiting',
       description: 'No audio listener is registered.',
+      tone: 'text-amber-300',
+      dot: 'bg-amber-300',
+    };
+  }
+  if (general.value.paused) {
+    return {
+      label: 'Paused',
+      description: 'Resume the wallpaper to continue audio callbacks.',
       tone: 'text-amber-300',
       dot: 'bg-amber-300',
     };
@@ -236,7 +244,6 @@ function formatAudioSetting(control: AudioControl): string {
 }
 
 const canvas = shallowRef<HTMLCanvasElement | null>(null);
-let animationFrame = 0;
 
 interface ChannelStyle {
   sampleOffset: number;
@@ -327,7 +334,7 @@ function renderSpectrum(
   drawChannelLabels(context, height, active);
 }
 
-function drawFrame(): void {
+watchPostEffect(() => {
   const target = canvas.value;
   const context = target?.getContext('2d');
   if (target && context) {
@@ -339,11 +346,7 @@ function drawFrame(): void {
       spectrumCanRender.value,
     );
   }
-  animationFrame = requestAnimationFrame(drawFrame);
-}
-
-onMounted(drawFrame);
-onBeforeUnmount(() => cancelAnimationFrame(animationFrame));
+});
 </script>
 
 <template>
@@ -406,7 +409,7 @@ onBeforeUnmount(() => cancelAnimationFrame(animationFrame));
           :aria-pressed="audioState.mode === mode.value"
           class="h-10 min-w-0 justify-center gap-1.5 whitespace-nowrap px-2 text-[11px] transition-[background-color,color,box-shadow]"
           :title="mode.description"
-          @click="setAudioMode(mode.value)"
+          @click="setAudioMode(mode.value, general)"
         >
           <component
             :is="mode.icon"

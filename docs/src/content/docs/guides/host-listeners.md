@@ -32,10 +32,10 @@ The host surface has two ownership models:
 | --- | --- | --- |
 | `wallpaperPropertyListener` | Assign one object | A later assignment replaces the previous object's callbacks |
 | `wallpaperPluginListener` | Assign one object | A later assignment replaces plugin-load handling |
-| `wallpaperRegisterAudioListener()` | Registration function | Registers a callback; the simulator supports multiple listeners |
-| Five `wallpaperRegisterMedia*Listener()` functions | Registration functions | Each registers callbacks for one media event stream; the simulator supports multiple listeners |
+| `wallpaperRegisterAudioListener()` | Registration function | Replaces the previous audio callback |
+| Five `wallpaperRegisterMedia*Listener()` functions | Registration functions | Each replaces the callback for its own stream |
 
-Own each singleton assignment in one integration module. If several subsystems need a property event, dispatch from that object rather than letting modules overwrite one another. Treat host behavior as authoritative; multi-listener registration and replay details described by the devtools are simulator behavior unless Wallpaper Engine documents them.
+Own registrations in one integration module. Forward events to other consumers from that module. The simulator queues startup delivery on a microtask. Register immediately for the [native bridge](../../reference/javascript-bridge/).
 
 ## Property listener callbacks
 
@@ -44,7 +44,7 @@ Own each singleton assignment in one integration module. If several subsystems n
 | Callback | Payload | Responsibility |
 | --- | --- | --- |
 | `applyUserProperties` | Property-key map | Initial settings and later partial changes |
-| `applyGeneralProperties` | `{ fps?: number }` | Apply the host's app-level FPS limit |
+| `applyGeneralProperties` | `{ fps?: number; language?: string }` | Apply the host frame limit and language when supplied |
 | `setPaused` | `boolean` | Stop or resume animation, timers, audio processing, and other work |
 | `userDirectoryFilesAddedOrChanged` | Property name and file paths | Update a `fetchall` directory collection |
 | `userDirectoryFilesRemoved` | Property name and file paths | Remove entries from a `fetchall` collection |

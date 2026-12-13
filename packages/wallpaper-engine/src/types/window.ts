@@ -9,10 +9,18 @@ import type {
   WallpaperMediaTimelineEvent,
   WallpaperPluginListener,
   WallpaperPropertyListener,
+  WallpaperUtilities,
 } from './listeners';
 
 declare global {
   interface Window {
+    /**
+     * Query the current page's desktop or screensaver mode synchronously.
+     * @example
+     * const desktop = window.wallpaperGetUtilities().isWallpaper();
+     */
+    wallpaperGetUtilities(): WallpaperUtilities;
+
     // -------------------------------------------------------------------------
     // Property listener
     // -------------------------------------------------------------------------
@@ -61,11 +69,13 @@ declare global {
      *
      * @param propertyName - The key of the directory property.
      * @param callback - Receives the property name and the file path.
-     *   Prepend `"file:///"` to the path before using it as a URL.
+     *   The reply is asynchronous. An empty path means no file is available.
      *
      * @example
+     * import { toFileUrl } from 'wallpaper-engine/helpers';
      * window.wallpaperRequestRandomFileForProperty('mybg', (name, filePath) => {
-     *   img.src = 'file:///' + filePath;
+     *   if (filePath)
+     *     img.src = toFileUrl(filePath);
      * });
      */
     wallpaperRequestRandomFileForProperty(
@@ -118,7 +128,7 @@ declare global {
 
     /**
      * Fired when the album art thumbnail changes.
-     * `event.thumbnail` is a base64 PNG string usable as `img.src`.
+     * `event.thumbnail` is a PNG data URL. A bare prefix with no bytes clears the image.
      * Registering again replaces the previous thumbnail callback.
      */
     wallpaperRegisterMediaThumbnailListener(
@@ -175,6 +185,7 @@ declare global {
     PLAYBACK_STOPPED: WallpaperMediaPlaybackState;
   };
   var cue: WallpaperCuePlugin | undefined;
+  function wallpaperGetUtilities(): WallpaperUtilities;
   function wallpaperRegisterAudioListener(
     callback: (audioArray: number[]) => void,
   ): void;

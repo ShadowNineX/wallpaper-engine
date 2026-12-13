@@ -103,7 +103,7 @@ describe('devtools property state', () => {
       constructor: { value: 'C:/cover.png' },
       toString: { value: 'C:/gallery' },
     });
-    expect(initialPayload[protoKey]).toEqual({ value: 2 });
+    expect(initialPayload[protoKey]).toMatchObject({ type: 'slider', value: 2 });
     store.deliverProperty('__proto__');
     expect(Object.hasOwn(applyUserProperties.mock.calls.at(-1)?.[0] ?? {}, '__proto__')).toBe(true);
 
@@ -151,7 +151,7 @@ describe('devtools property state', () => {
     const store = useDevtoolsStore();
 
     expect(() => store.deliverAllProperties()).not.toThrow();
-    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60 });
+    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60, language: 'en-us' });
     expect(setPaused).toHaveBeenCalledWith(false);
     expect(log).toHaveBeenCalledTimes(2);
     expect(messages).toContain('Some wallpaper callbacks failed. Check the browser console for details.');
@@ -177,7 +177,7 @@ describe('devtools property state', () => {
       color: { value: '0.1 0.2 0.3' },
       speed: { value: 2 },
       enabled: { value: true },
-      mode: { value: 'bars', text: 'Spectrum bars' },
+      mode: { value: 'bars' },
       label: { value: 'hello' },
       file: { value: 'C:/image.png' },
       random: { value: 'C:/random' },
@@ -202,10 +202,11 @@ describe('devtools property state', () => {
     store.deliverAllProperties();
 
     expect(applyUserProperties).toHaveBeenCalledOnce();
-    expect(applyUserProperties.mock.calls[0]?.[0]).not.toHaveProperty(
-      'appearance',
-    );
-    expect(applyUserProperties.mock.calls[0]?.[0]).not.toHaveProperty('gallery');
+    expect(applyUserProperties.mock.calls[0]?.[0]).toMatchObject({
+      appearance: { type: 'group', value: '' },
+      gallery: { type: 'directory', value: 'C:/gallery' },
+      mode: { type: 'combo', text: 'Mode', value: 'bars', options: properties.mode.options },
+    });
     expect(applyUserProperties.mock.calls[0]?.[0]).toMatchObject({
       audioprocessing: { value: true },
       schemecolor: { value: '0.5 0.5 0.5' },
@@ -218,7 +219,7 @@ describe('devtools property state', () => {
       color: { value: '0.1 0.2 0.3' },
       random: { value: 'C:/random' },
     });
-    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 30 });
+    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 30, language: 'en-us' });
     expect(setPaused).toHaveBeenCalledWith(true);
     expect(messages).toContain('Startup state replayed.');
   });
@@ -241,14 +242,14 @@ describe('devtools property state', () => {
     }));
   });
 
-  it('never delivers divider values during replay changes or reset', async () => {
+  it('includes divider metadata only on startup and replay', async () => {
     const { listenerFns, useDevtoolsStore } = await loadStore();
     const applyUserProperties = vi.fn();
     listenerFns.property = { applyUserProperties };
     const store = useDevtoolsStore();
     store.deliverAllProperties(false);
     expect(applyUserProperties).toHaveBeenCalledOnce();
-    expect(applyUserProperties.mock.calls[0]?.[0]).not.toHaveProperty('separator');
+    expect(applyUserProperties.mock.calls[0]?.[0].separator).toEqual({ type: 'divider', order: 101 });
     applyUserProperties.mockClear();
     store.deliverProperty('separator');
     expect(applyUserProperties).not.toHaveBeenCalled();
@@ -268,10 +269,10 @@ describe('devtools property state', () => {
     store.deliverProperty('audioprocessing');
     expect(applyUserProperties).toHaveBeenCalledOnce();
     expect(applyUserProperties.mock.calls[0]?.[0]).not.toHaveProperty('audioprocessing');
-    expect(applyUserProperties.mock.calls[0]?.[0]).toHaveProperty('schemecolor', { value: '0.5 0.5 0.5' });
+    expect(applyUserProperties.mock.calls[0]?.[0]).toHaveProperty('schemecolor.value', '0.5 0.5 0.5');
   });
 
-  it('replays fetch-all directory files through their dedicated callback', async () => {
+  it('delivers the folder before file changes on selection and files first on startup replay', async () => {
     const { listenerFns, useDevtoolsStore } = await loadStore();
     const applyUserProperties = vi.fn();
     const addedOrChanged = vi.fn();
@@ -295,18 +296,22 @@ describe('devtools property state', () => {
         },
       ],
     });
+    expect(applyUserProperties).toHaveBeenCalledWith({ gallery: { value: 'Gallery' } });
+    expect(applyUserProperties).toHaveBeenCalledBefore(addedOrChanged);
     applyUserProperties.mockClear();
     addedOrChanged.mockClear();
 
     store.deliverAllProperties(false);
 
-    expect(applyUserProperties.mock.calls[0]?.[0]).not.toHaveProperty('gallery');
+    expect(addedOrChanged).toHaveBeenCalledBefore(applyUserProperties);
+
+    expect(applyUserProperties.mock.calls[0]?.[0]).toHaveProperty('gallery.value', 'Gallery');
     expect(addedOrChanged).toHaveBeenCalledWith('gallery', [
       'blob:http://localhost/file-1',
     ]);
   });
 
-  it('delivers one changed property and ignores fetch-all directory properties', async () => {
+  it('delivers value-only updates for sliders and fetch-all directories', async () => {
     const { listenerFns, useDevtoolsStore } = await loadStore();
     const applyUserProperties = vi.fn();
     listenerFns.property = { applyUserProperties };
@@ -317,8 +322,9 @@ describe('devtools property state', () => {
     store.deliverProperty('gallery');
     store.deliverProperty('missing');
 
-    expect(applyUserProperties).toHaveBeenCalledOnce();
+    expect(applyUserProperties).toHaveBeenCalledTimes(2);
     expect(applyUserProperties).toHaveBeenCalledWith({ speed: { value: 4 } });
+    expect(applyUserProperties).toHaveBeenCalledWith({ gallery: { value: 'C:/gallery' } });
   });
 
   it('delivers detached property snapshots', async () => {
@@ -341,7 +347,9 @@ describe('devtools property state', () => {
     const replay = applyUserProperties.mock.calls[0]?.[0];
     store.currentValues.color!.value = '1 1 1';
 
-    expect(replay?.color).toEqual({ value: '0.1 0.2 0.3' });
+    expect(replay?.color).toMatchObject({ type: 'color', value: '0.1 0.2 0.3' });
+    replay.mode.options[0].label = 'Changed by wallpaper';
+    expect(properties.mode.options[0]?.label).toBe('ui_bars');
   });
 
   it('reports replay attempts when no property listener is registered', async () => {
@@ -428,7 +436,7 @@ describe('devtools property state', () => {
       color: { value: '0.1 0.2 0.3' },
       speed: { value: 2 },
       enabled: { value: true },
-      mode: { value: 'bars', text: 'Spectrum bars' },
+      mode: { value: 'bars' },
       label: { value: 'hello' },
       file: { value: 'C:/image.png' },
       random: { value: 'C:/random' },
@@ -447,10 +455,11 @@ describe('devtools property state', () => {
       color: { value: '0.1 0.2 0.3' },
       speed: { value: 2 },
       enabled: { value: true },
-      mode: { value: 'bars', text: 'Spectrum bars' },
+      mode: { value: 'bars' },
       label: { value: 'hello' },
       file: { value: 'C:/image.png' },
       random: { value: 'C:/random' },
+      gallery: { value: 'C:/gallery' },
     });
     expect(removed).toHaveBeenCalledWith('gallery', [
       'blob:http://localhost/gallery',
@@ -482,7 +491,7 @@ describe('devtools media state', () => {
     store.applyPaused(true);
     store.firePluginLoaded('cue');
 
-    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 30 });
+    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 30, language: 'en-us' });
     expect(setPaused).toHaveBeenCalledWith(true);
     expect(onPluginLoaded).toHaveBeenCalledWith('cue', '0.0.0-dev');
     expect(store.general.paused).toBe(true);

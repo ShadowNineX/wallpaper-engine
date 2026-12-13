@@ -359,11 +359,19 @@ export interface WallpaperEnginePluginOptions {
    * manually — so wallpapers can be developed without round-tripping through
    * the Wallpaper Engine host application.
    *
+   * Pass an object to simulate a specific host language and launch mode.
    * Disabled automatically for production builds regardless of this setting.
    *
    * @default true
+   * @example
+   * devtools: { language: 'de-de', screensaver: true }
    */
-  devtools?: boolean;
+  devtools?: boolean | {
+    /** Language passed to applyGeneralProperties. Defaults to `en-us`. */
+    language?: string;
+    /** Simulate the screensaver for this page load. Defaults to false. */
+    screensaver?: boolean;
+  };
 }
 
 /**
@@ -579,8 +587,11 @@ export function wallpaperEnginePlugin(
           throw new Error('schemeColor cannot be used with an explicit schemecolor property.');
         properties.schemecolor = createSchemeColorProperty(options.schemeColor);
       }
+      const simulation = typeof options.devtools === 'object' ? options.devtools : undefined;
       const cfg = {
         title: options.title,
+        language: simulation?.language,
+        screensaver: simulation?.screensaver,
         properties,
         supportsAudioProcessing: options.supportsAudioProcessing ?? true,
         localization: options.localization ?? {},

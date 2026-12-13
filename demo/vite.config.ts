@@ -5,7 +5,7 @@ import { wallpaperEnginePlugin } from "wallpaper-engine/plugin";
 import { properties } from "./src/wallpaper.ts";
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: "./",
   plugins: [
     vue({
@@ -14,11 +14,11 @@ export default defineConfig({
     wallpaperEnginePlugin({
       title: "Aether // Reactive Desktop",
       metadataFile: "metadata.json",
-      projectLink: {
+      projectLink: mode === "portable" ? undefined : {
         name: "aether-reactive-desktop",
       },
       schemeColor: "#5994ff",
       properties,
     }),
   ],
-});
+}));

@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
@@ -102,6 +103,7 @@ export default defineConfig({
             { label: 'Root Types', slug: 'reference/root' },
             { label: 'Plugin API', slug: 'reference/plugin' },
             { label: 'Helpers API', slug: 'reference/helpers' },
+            { label: 'JavaScript Bridge', slug: 'reference/javascript-bridge' },
             { label: 'Web API Coverage', slug: 'reference/web-api-coverage' },
           ],
         },
@@ -111,6 +113,19 @@ export default defineConfig({
   vite: {
     // Pagefind 1.5.2 sends root-relative metadata URLs to its worker, which
     // current Chromium rejects. Its documented main-thread mode avoids that.
-    plugins: [pagefindMainThreadFallback()],
+    plugins: [pagefindMainThreadFallback(), {
+      // Starlight loads Satteri from an isolated Bun dependency tree. Bundling
+      // its native loader into the prerender directory loses the sibling binary.
+      name: 'externalize-satteri',
+      enforce: 'pre',
+      apply: 'build',
+      async resolveId(id, importer, options) {
+        if (id !== 'satteri' || !options.ssr)
+          return;
+        const resolved = await this.resolve(id, importer, { skipSelf: true });
+        if (resolved)
+          return { id: pathToFileURL(resolved.id).href, external: true };
+      },
+    }],
   },
 });

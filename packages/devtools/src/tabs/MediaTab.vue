@@ -32,6 +32,8 @@ const {
 } = storeToRefs(store);
 const timeline = mediaTimeline;
 const thumb = mediaThumb;
+const emptyThumbnail = 'data:image/png;base64,';
+const hasArtwork = computed(() => thumb.value.thumbnail !== emptyThumbnail);
 const thumbnailInput = shallowRef<HTMLInputElement | null>(null);
 const preparingArtwork = ref(false);
 let artworkGeneration = 0;
@@ -97,6 +99,12 @@ function setDuration(value: number): void {
 
 function pickThumbnail(): void {
   thumbnailInput.value?.click();
+}
+
+function clearArtwork(): void {
+  thumb.value.thumbnail = emptyThumbnail;
+  for (const { key } of paletteFields)
+    thumb.value[key] = '#000000';
 }
 
 async function onThumbnailFile(event: Event): Promise<void> {
@@ -374,20 +382,24 @@ async function onThumbnailFile(event: Event): Promise<void> {
 
       <div class="flex items-center gap-3">
         <div class="size-18 shrink-0 overflow-hidden rounded-lg border border-we-border bg-we-panel">
-          <img :src="thumb.thumbnail" alt="Media artwork preview" class="size-full object-cover">
+          <img v-if="hasArtwork" :src="thumb.thumbnail" alt="Media artwork preview" class="size-full object-cover">
+          <span v-else class="grid size-full place-items-center text-xs text-we-muted">No cover</span>
         </div>
         <div class="min-w-0 flex-1">
           <UButton size="sm" color="neutral" variant="outline" :disabled="preparingArtwork" @click="pickThumbnail">
             <Upload class="size-3" />
             {{ preparingArtwork ? 'Preparing image…' : 'Choose image' }}
           </UButton>
-          <p class="mt-2 text-[11px] leading-4 text-we-faint">
+          <UButton v-if="hasArtwork" size="sm" color="neutral" variant="ghost" :disabled="preparingArtwork" @click="clearArtwork">
+            Clear artwork
+          </UButton>
+          <p v-if="hasArtwork" class="mt-2 text-[11px] leading-4 text-we-faint">
             Converted to PNG with five extracted colors.
           </p>
         </div>
       </div>
 
-      <details class="mt-4 border-y border-we-border/70">
+      <details v-if="hasArtwork" class="mt-4 border-y border-we-border/70">
         <summary class="cursor-pointer py-3 text-[12px] font-medium text-we-muted hover:text-we-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-we-primary">
           Adjust extracted palette
         </summary>

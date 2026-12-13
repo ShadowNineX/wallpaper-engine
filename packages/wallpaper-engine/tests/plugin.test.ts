@@ -1274,6 +1274,7 @@ describe('wallpaperEnginePlugin devtools hooks', () => {
       title: 'Built-ins',
       schemeColor: '#ff0000',
       supportsAudioProcessing,
+      devtools: { language: 'sv-se', screensaver: true },
     });
     if (typeof plugin.load !== 'function' || typeof plugin.configResolved !== 'function')
       throw new TypeError('Expected callable devtools hooks');
@@ -1285,6 +1286,7 @@ describe('wallpaperEnginePlugin devtools hooks', () => {
       const window = { __WE_DEVTOOLS_CONFIG__: { properties: {}, supportsAudioProcessing: false } };
       runInNewContext(code, { window });
       expect(window.__WE_DEVTOOLS_CONFIG__.supportsAudioProcessing).toBe(expected);
+      expect(window.__WE_DEVTOOLS_CONFIG__).toMatchObject({ language: 'sv-se', screensaver: true });
       expect(window.__WE_DEVTOOLS_CONFIG__.properties).toEqual({
         schemecolor: {
           type: 'color',

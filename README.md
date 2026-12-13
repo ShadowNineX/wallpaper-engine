@@ -60,9 +60,17 @@ Setup instructions, working examples, and API details live in the [documentation
 | Property definitions and typed callbacks | [Property Schemas](https://shadowninex.github.io/wallpaper-engine/guides/property-schemas/) · [Type Inference](https://shadowninex.github.io/wallpaper-engine/guides/type-inference/) |
 | Audio and media integration | [Audio](https://shadowninex.github.io/wallpaper-engine/guides/audio/) · [Media](https://shadowninex.github.io/wallpaper-engine/guides/media/) |
 | Development and production | [Simulator](https://shadowninex.github.io/wallpaper-engine/devtools/simulation/) · [Build and Workshop workflow](https://shadowninex.github.io/wallpaper-engine/build/workshop-workflow/) |
+| Wallpaper Engine JavaScript bridge | [Host callbacks, payloads and private CEF names](https://shadowninex.github.io/wallpaper-engine/reference/javascript-bridge/) |
 | Public API and host coverage | [API Reference](https://shadowninex.github.io/wallpaper-engine/reference/) · [Web API Coverage](https://shadowninex.github.io/wallpaper-engine/reference/web-api-coverage/) |
 
 The [Vue demo](https://github.com/ShadowNineX/wallpaper-engine/tree/main/demo) combines these features in a complete consumer application. The package can also be used with vanilla TypeScript and other browser frameworks.
+
+## Host behavior
+
+- Read the mode with `window.wallpaperGetUtilities?.()` and the optional language from `applyGeneralProperties`. Pass `devtools: { language: 'de-de', screensaver: true }` to the Vite plugin to simulate them.
+- **Combo migration** — `text` is the optional control title. Later updates may contain only `value`. Find the selected label with `properties.mode.options.find(option => option.value === update.mode?.value)?.label`.
+- A `fetchall` file list can arrive before the folder setting. Maintain it from file callbacks, including removals.
+- For fractional sliders set enough `precision` for the step. For example, use `precision: 3` with `step: 0.005`. The runtime panel defaults to one decimal place.
 
 ## Package entry points
 
@@ -99,7 +107,7 @@ bun run dev:demo
 
 Use `bun run dev:docs` to work on the documentation. Before submitting changes, run `bun run lint`, `bun run typecheck`, and `bun run test:run`.
 
-The root build bundles devtools before building the library. Build the documentation separately with `bun run build:docs`.
+The root build bundles devtools before building the library. Build the documentation separately with `bun run build:docs`. Use `bun run --filter=demo build:portable` to build the demo without creating a link in the Wallpaper Engine installation.
 
 ## License
 

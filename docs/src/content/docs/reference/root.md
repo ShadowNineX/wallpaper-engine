@@ -41,21 +41,24 @@ All property definitions accept optional `icon`, `order`, `index`, and `conditio
 
 Source: [`src/types/project.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/types/project.ts), symbols listed above.
 
-## Runtime property and listener types (13)
+## Runtime property and listener types (16)
 
-| Type | Exact public shape |
+Each editable wrapper requires `value`. Other fields from its corresponding property definition are optional. Startup can include metadata and later changes can contain only the value.
+
+| Type | Runtime contract |
 | --- | --- |
 | `WallpaperColorValue` | `{ value: string }`, host `"R G B"` channels |
 | `WallpaperSliderValue` | `{ value: number }` |
 | `WallpaperBoolValue` | `{ value: boolean }` |
-| `WallpaperComboValue` | `{ value: string; text: string }` |
+| `WallpaperComboValue` | `{ value: string }` with optional control title `text` and `options`. Look up the selected label by value. |
 | `WallpaperTextValue` | `{ value: string }` |
 | `WallpaperFileValue` | `{ value: string }` native/file-picker path |
 | `WallpaperDirectoryValue` | `{ value: string }` selected directory path |
 | `WallpaperPropertyRuntimeValue` | Union of the seven wrappers above |
 | `WallpaperPropertyRuntimeDescriptor` | Divider or group layout metadata that native callbacks may include |
 | `WallpaperUserProperties` | `Record<string, WallpaperPropertyRuntimeValue \| WallpaperPropertyRuntimeDescriptor>`; guard `'value' in property` before reading |
-| `WallpaperGeneralProperties` | `{ fps?: number }`; `0` means unlimited |
+| `WallpaperGeneralProperties` | `{ fps?: number; language?: string }` with `0` for unlimited FPS |
+| `WallpaperUtilities` | Synchronous `isWallpaper()` and `isScreensaver()` boolean queries |
 | `WallpaperPropertyListener` | Optional user/general/pause/directory callback object |
 | `WallpaperPropertyListenerOf<T>` | Listener inferred from custom and built-in properties; updates are partial and group/divider keys are omitted |
 | `DefaultWEPropertyDefinitions` | Built-in definitions, including the value-free `_d0` divider and Font Awesome `icon` metadata. `audioprocessing` is optional because audio support is conditional. The runtime `DefaultWEProps` record is exported from `/helpers`. |
@@ -95,7 +98,7 @@ for migration and reusable callback types.
 | `WallpaperMediaPlaybackEvent` | `state: WallpaperMediaPlaybackState` |
 | `WallpaperMediaTimelineEvent` | `position: number`, `duration: number`, both seconds |
 
-`contentType` is `'music' | 'video' | 'image' | ''`, with `''` representing unknown media. Timeline delivery is optional at the player boundary. Thumbnail is a base64 PNG suitable for `img.src`; the host owns palette selection.
+`contentType` is `'music' | 'video' | 'image' | ''`, with `''` representing unknown media. Timeline delivery is optional at the player boundary. The thumbnail is a PNG data URL. If it has no bytes after the comma, clear any old cover and ignore the empty palette.
 
 See [Media](../../guides/media/) for registration and state flow.
 
@@ -163,12 +166,13 @@ Use `WallpaperLedPlugin` for general hardware after `led` readiness. Use direct 
 
 Source for runtime, media, and hardware symbols: [`src/types/listeners.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/types/listeners.ts).
 
-## Ambient `Window` and bare globals (12)
+## Ambient `Window` and bare globals (13)
 
 Importing the root entry adds each name to `Window` and declares the matching bare/global binding so `window.name`, `globalThis.name`, or the bare host function type-checks.
 
 | Name | Declaration |
 | --- | --- |
+| `wallpaperGetUtilities` | `() => WallpaperUtilities` |
 | `wallpaperPropertyListener` | Optional `WallpaperPropertyListener` singleton |
 | `wallpaperPluginListener` | Optional `WallpaperPluginListener` singleton |
 | `wallpaperRegisterAudioListener` | `(callback: (audioArray: number[]) => void) => void` |
@@ -188,7 +192,7 @@ Source: [`src/types/window.ts`](https://github.com/ShadowNineX/wallpaper-engine/
 
 ## Export inventory check
 
-The exact 39 root exports are defined in [`src/index.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/index.ts): 15 project-schema types and 24 runtime/listener/media/RGB types. Ambient names are declarations, not additional named exports.
+The public types are defined in [`src/index.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/index.ts). Ambient names are declared globally. See the [JavaScript bridge](../javascript-bridge/) for timing and tested host behavior.
 
 ## Next steps
 

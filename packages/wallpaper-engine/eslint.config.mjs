@@ -5,6 +5,7 @@ export default antfu(
     type: 'lib',
     typescript: true,
     vue: false,
+    rules: { 'antfu/reasonable-newline': 'off' },
     stylistic: {
       quotes: 'single',
       semi: true,

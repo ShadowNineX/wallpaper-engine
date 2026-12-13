@@ -16,9 +16,10 @@ afterEach(() => {
 
 describe('audioTab', () => {
   it('selects simulation modes with Nuxt buttons and streams spectrum frames', async () => {
-    const [{ default: AudioTab }, { installGlobals }] = await Promise.all([
+    const [{ default: AudioTab }, { installGlobals }, { useDevtoolsStore }] = await Promise.all([
       import('../../src/tabs/AudioTab.vue'),
       import('../../src/globals'),
+      import('../../src/store'),
     ]);
     installGlobals();
     const audioListener = vi.fn();
@@ -42,6 +43,17 @@ describe('audioTab', () => {
     expect(wrapper.get('output#we-audio-spectrum-status').text()).toContain('Streaming Noise');
     expect(audioListener).toHaveBeenCalledOnce();
     expect(audioListener.mock.calls[0]?.[0]).toHaveLength(128);
+
+    const store = useDevtoolsStore();
+    store.general.paused = true;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('output#we-audio-spectrum-status').text()).toContain('Paused');
+    expect(wrapper.get('canvas').attributes('aria-label')).not.toContain('Streaming');
+    vi.advanceTimersByTime(100);
+    expect(audioListener).toHaveBeenCalledOnce();
+    store.general.paused = false;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('output#we-audio-spectrum-status').text()).toContain('Streaming Noise');
 
     await buttons.find(button => button.text().includes('Silence'))?.trigger('click');
     expect(wrapper.get('output#we-audio-spectrum-status').text()).toContain('Silence');

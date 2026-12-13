@@ -116,7 +116,7 @@ export function executeCommand(store: SimulatorStore, command: Command): void {
     case 'audio':
       Object.assign(audioSettings, command.settings);
       if (audioState.mode !== command.mode)
-        setAudioMode(command.mode);
+        setAudioMode(command.mode, store.general);
       return;
     case 'select-file':
       executeFileSelection(store, command);

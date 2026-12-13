@@ -5,6 +5,7 @@ import type {
 } from '../../wallpaper-engine/src/types/listeners';
 import { getActivePinia, setActivePinia } from 'pinia';
 import { withCallbackPinia } from './callbacks';
+import { isScreensaver } from './config';
 import {
   MEDIA_PLAYBACK_PAUSED,
   MEDIA_PLAYBACK_PLAYING,
@@ -18,6 +19,7 @@ import { listenerFns, useDevtoolsStore } from './store';
 import '../../wallpaper-engine/src/types/window';
 
 const HOST_GLOBALS = [
+  'wallpaperGetUtilities',
   'wallpaperPropertyListener',
   'wallpaperPluginListener',
   'wallpaperRegisterAudioListener',
@@ -94,15 +96,42 @@ export function installGlobals(pinia?: Pinia): () => void {
       withCallbackPinia(store, simulatorPinia, registrationPinia, action);
     });
   }
-  function whenMediaActive(action: () => void): void {
-    if (store.mediaActive) {
+  function mediaRegistration<T>(
+    key: 'mediaStatus' | 'mediaProps' | 'mediaThumb' | 'mediaPlayback' | 'mediaTimeline',
+    listeners: Array<(event: T) => void>,
+    snapshot: () => T,
+  ) {
+    // A callback can be re-registered with the same identity before delivery.
+    // Invalidate by registration, including retained callbacks after a reinstall.
+    let revision = 0;
+    function schedule(callback: (event: T) => void): void {
+      const current = ++revision;
+      if (key !== 'mediaStatus' && !store.mediaActive)
+        return;
       onRegistration(() => {
-        if (store.mediaActive)
-          action();
+        if (current !== revision || listeners[0] !== callback)
+          return;
+        if (key !== 'mediaStatus' && !store.mediaActive)
+          return;
+        if (key === 'mediaPlayback' && store.lastPlaybackState === MEDIA_PLAYBACK_STOPPED)
+          return;
+        callback(snapshot());
       });
     }
+    store.listenerCounts[key] = listeners.length;
+    if (listeners[0])
+      schedule(listeners[0]);
+    return (callback: (event: T) => void) => {
+      replaceListener(listeners, callback);
+      store.listenerCounts[key] = 1;
+      schedule(callback);
+    };
   }
   function applyGlobals(): void {
+    globalThis.window.wallpaperGetUtilities = () => ({
+      isScreensaver: () => isScreensaver,
+      isWallpaper: () => !isScreensaver,
+    });
     Object.defineProperty(globalThis.window, 'wallpaperPropertyListener', {
       configurable: true,
       get: () => listenerFns.property,
@@ -132,61 +161,48 @@ export function installGlobals(pinia?: Pinia): () => void {
       replaceListener(listenerFns.audio, cb);
       store.listenerCounts.audio = 1;
     };
-    globalThis.window.wallpaperRegisterMediaStatusListener = (cb) => {
-      replaceListener(listenerFns.mediaStatus, cb);
-      store.listenerCounts.mediaStatus = 1;
-      onRegistration(() => {
-        if (listenerFns.mediaStatus[0] === cb)
-          cb({ enabled: store.mediaActive });
-      });
-    };
-    globalThis.window.wallpaperRegisterMediaPropertiesListener = (cb) => {
-      replaceListener(listenerFns.mediaProps, cb);
-      store.listenerCounts.mediaProps = 1;
-      whenMediaActive(() => {
-        if (listenerFns.mediaProps[0] === cb)
-          cb({ ...store.mediaProps });
-      });
-    };
-    globalThis.window.wallpaperRegisterMediaThumbnailListener = (cb) => {
-      replaceListener(listenerFns.mediaThumb, cb);
-      store.listenerCounts.mediaThumb = 1;
-      whenMediaActive(() => {
-        if (listenerFns.mediaThumb[0] === cb)
-          cb({ ...store.mediaThumb });
-      });
-    };
-    globalThis.window.wallpaperRegisterMediaPlaybackListener = (cb) => {
-      replaceListener(listenerFns.mediaPlayback, cb);
-      store.listenerCounts.mediaPlayback = 1;
-      whenMediaActive(() => {
-        if (listenerFns.mediaPlayback[0] === cb)
-          cb({ state: store.lastPlaybackState });
-      });
-    };
-    globalThis.window.wallpaperRegisterMediaTimelineListener = (cb) => {
-      replaceListener(listenerFns.mediaTimeline, cb);
-      store.listenerCounts.mediaTimeline = 1;
-      whenMediaActive(() => {
-        if (listenerFns.mediaTimeline[0] === cb)
-          cb({ ...store.mediaTimeline });
-      });
-    };
+    globalThis.window.wallpaperRegisterMediaStatusListener = mediaRegistration(
+      'mediaStatus',
+      listenerFns.mediaStatus,
+      () => ({ enabled: store.mediaActive }),
+    );
+    globalThis.window.wallpaperRegisterMediaPropertiesListener = mediaRegistration(
+      'mediaProps',
+      listenerFns.mediaProps,
+      () => ({ ...store.mediaProps }),
+    );
+    globalThis.window.wallpaperRegisterMediaThumbnailListener = mediaRegistration(
+      'mediaThumb',
+      listenerFns.mediaThumb,
+      () => ({ ...store.mediaThumb }),
+    );
+    globalThis.window.wallpaperRegisterMediaPlaybackListener = mediaRegistration(
+      'mediaPlayback',
+      listenerFns.mediaPlayback,
+      () => ({ state: store.lastPlaybackState }),
+    );
+    globalThis.window.wallpaperRegisterMediaTimelineListener = mediaRegistration(
+      'mediaTimeline',
+      listenerFns.mediaTimeline,
+      () => ({ ...store.mediaTimeline }),
+    );
 
     globalThis.window.wallpaperRequestRandomFileForProperty = (name, cb) => {
-      const list = store.directoryFiles[name] ?? [];
-      if (list.length === 0) {
-        console.warn(
-          `[WE Dev] wallpaperRequestRandomFileForProperty('${name}'): no files configured. Select a folder for this property in the Properties tab.`,
-        );
-      }
-      const pick = list.length === 0 ? '' : list[Math.floor(Math.random() * list.length)] ?? '';
-      try {
-        cb(name, pick);
-      }
-      catch (e) {
-        console.error('[WE Dev] random file callback threw', e);
-      }
+      onRegistration(() => {
+        const list = store.directoryFiles[name] ?? [];
+        if (list.length === 0) {
+          console.warn(
+            `[WE Dev] wallpaperRequestRandomFileForProperty('${name}'): no files configured. Select a folder for this property in the Properties tab.`,
+          );
+        }
+        const pick = list.length === 0 ? '' : list[Math.floor(Math.random() * list.length)] ?? '';
+        try {
+          cb(name, pick);
+        }
+        catch (e) {
+          console.error('[WE Dev] random file callback threw', e);
+        }
+      });
     };
 
     globalThis.window.wallpaperMediaIntegration = {
@@ -203,41 +219,6 @@ export function installGlobals(pinia?: Pinia): () => void {
     store.listenerCounts.property = listenerFns.property !== undefined;
     store.listenerCounts.plugin = listenerFns.plugin !== undefined;
     store.listenerCounts.audio = listenerFns.audio.length;
-    store.listenerCounts.mediaStatus = listenerFns.mediaStatus.length;
-    store.listenerCounts.mediaProps = listenerFns.mediaProps.length;
-    store.listenerCounts.mediaThumb = listenerFns.mediaThumb.length;
-    store.listenerCounts.mediaPlayback = listenerFns.mediaPlayback.length;
-    store.listenerCounts.mediaTimeline = listenerFns.mediaTimeline.length;
-    for (const cb of listenerFns.mediaStatus) {
-      onRegistration(() => {
-        if (listenerFns.mediaStatus[0] === cb)
-          cb({ enabled: store.mediaActive });
-      });
-    }
-    for (const cb of listenerFns.mediaProps) {
-      whenMediaActive(() => {
-        if (listenerFns.mediaProps[0] === cb)
-          cb({ ...store.mediaProps });
-      });
-    }
-    for (const cb of listenerFns.mediaThumb) {
-      whenMediaActive(() => {
-        if (listenerFns.mediaThumb[0] === cb)
-          cb({ ...store.mediaThumb });
-      });
-    }
-    for (const cb of listenerFns.mediaPlayback) {
-      whenMediaActive(() => {
-        if (listenerFns.mediaPlayback[0] === cb)
-          cb({ state: store.lastPlaybackState });
-      });
-    }
-    for (const cb of listenerFns.mediaTimeline) {
-      whenMediaActive(() => {
-        if (listenerFns.mediaTimeline[0] === cb)
-          cb({ ...store.mediaTimeline });
-      });
-    }
     if (listenerFns.property !== undefined) {
       const registration = propertyRegistration;
       onRegistration(() => {

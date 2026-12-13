@@ -99,7 +99,7 @@ it('contextually types the recommended schema-aware listener assignment', () => 
       if (values.accent)
         expectTypeOf(values.accent.value).toEqualTypeOf<string>();
       if (values.mode)
-        expectTypeOf(values.mode.text).toEqualTypeOf<string>();
+        expectTypeOf(values.mode.text).toEqualTypeOf<string | undefined>();
       if (values.greeting)
         expectTypeOf(values.greeting.value).toEqualTypeOf<string>();
       if (values.artwork)
@@ -128,6 +128,7 @@ it('contextually types the recommended schema-aware listener assignment', () => 
     applyGeneralProperties(general) {
       expectTypeOf(general).toEqualTypeOf<WallpaperGeneralProperties>();
       expectTypeOf(general.fps).toEqualTypeOf<number | undefined>();
+      expectTypeOf(general.language).toEqualTypeOf<string | undefined>();
     },
     setPaused(paused) {
       expectTypeOf(paused).toEqualTypeOf<boolean>();
@@ -150,7 +151,9 @@ it('contextually types the recommended schema-aware listener assignment', () => 
     vi.unstubAllGlobals();
   }
 
-  const partial: Update = { enabled: { value: false }, speed: { value: 3 } };
+  const partial: Update = { enabled: { value: false }, speed: { value: 3 }, mode: { value: 'wave' } };
+  expect(partial.mode?.text).toBeUndefined();
+  expectTypeOf(partial.mode?.options).toEqualTypeOf<Array<{ label: string; value: string }> | undefined>();
   expect(partial.enabled?.value).toBe(false);
   // @ts-expect-error Boolean values cannot be assigned to slider properties.
   const invalidValue: Update = { speed: { value: false } };

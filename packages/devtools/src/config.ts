@@ -6,6 +6,8 @@ import { DefaultWEProps } from '../../wallpaper-engine/src/default-properties';
 
 export interface DevtoolsConfig {
   title?: string;
+  language?: string;
+  screensaver?: boolean;
   supportsAudioProcessing?: boolean;
   properties: Record<string, WallpaperPropertyDefinition>;
   localization: WallpaperLocalization;
@@ -23,6 +25,9 @@ export const cfg: DevtoolsConfig = globalThis.window.__WE_DEVTOOLS_CONFIG__ ?? {
   properties: {},
   localization: {},
 };
+
+export const hostLanguage = cfg.language?.trim().toLowerCase() || 'en-us';
+export const isScreensaver = cfg.screensaver === true;
 
 const { audioprocessing, ...defaultProperties } = DefaultWEProps;
 
@@ -58,6 +63,9 @@ const defaultLabels: Record<string, string> = {
 export function tr(text: string): string {
   if (!text.startsWith('ui_'))
     return text;
+  const translation = cfg.localization[hostLanguage]?.[text];
+  if (translation)
+    return translation;
   for (const locale of Object.values(cfg.localization)) {
     const v = locale[text];
     if (v)

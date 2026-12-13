@@ -102,8 +102,8 @@ window.wallpaperRegisterMediaPropertiesListener((event) => {
 });
 
 window.wallpaperRegisterMediaThumbnailListener((event) => {
-  cover.hidden = !event.thumbnail;
-  if (event.thumbnail)
+  cover.hidden = !event.thumbnail || event.thumbnail.endsWith(',');
+  if (!cover.hidden)
     cover.src = event.thumbnail;
   else
     cover.removeAttribute('src');

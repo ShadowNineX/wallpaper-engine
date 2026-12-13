@@ -72,8 +72,6 @@ const audioSettings = Type.Object({
 }, { additionalProperties: false });
 
 function editableProperty(type: string) {
-  if (type === 'combo')
-    return Type.Object({ value: Type.String(), text: Type.String() }, { additionalProperties: false });
   if (type === 'bool')
     return Type.Object({ value: Type.Boolean() }, { additionalProperties: false });
   if (type === 'slider')

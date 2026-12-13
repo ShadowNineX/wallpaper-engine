@@ -27,6 +27,7 @@ import 'wallpaper-engine';
 
 ## Reference pages
 
+- [JavaScript bridge](./javascript-bridge/) covers registration, event payloads and private names observed in CEF.
 - [Root Types & Host Globals](./root/): exported types and ambient host names.
 - [Plugin API](./plugin/): generation, links, builders, inference, and re-exported schemas.
 - [Helpers API](./helpers/): exact signatures, allocation, errors, and lifecycle.

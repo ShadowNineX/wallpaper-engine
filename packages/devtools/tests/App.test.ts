@@ -178,6 +178,9 @@ describe('devtools app shell', () => {
 
     store.listenerCounts.audio = 1;
     await nextTick();
+    expect(status('Audio')).toBe('Paused');
+    store.general.paused = false;
+    await nextTick();
     expect(status('Audio')).toBe('Stereo pan');
     expect(findTab(wrapper, 'Performance').find('[data-tab-status]').exists()).toBe(false);
   });

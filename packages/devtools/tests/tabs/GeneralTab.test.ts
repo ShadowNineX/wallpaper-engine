@@ -70,7 +70,7 @@ describe('generalTab', () => {
       .find(button => button.text().includes('Load iCUE plugin'))
       ?.trigger('click');
 
-    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60 });
+    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60, language: 'en-us' });
     expect(setPaused.mock.calls).toEqual([[true], [false]]);
     expect(onPluginLoaded.mock.calls).toEqual([
       ['led', '0.0.0-dev'],

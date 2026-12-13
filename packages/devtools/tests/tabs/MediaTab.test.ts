@@ -210,6 +210,34 @@ describe('mediaTab', () => {
     expect(wrapper.get('button#media-content-type').attributes('role')).toBe('combobox');
   });
 
+  it('sends an empty PNG and black palette when the user clears artwork', async () => {
+    const { default: MediaTab } = await import('../../src/tabs/MediaTab.vue');
+    const { listenerFns, useDevtoolsStore } = await import('../../src/store');
+    const thumbnail = vi.fn();
+    listenerFns.mediaThumb.push(thumbnail);
+    useDevtoolsStore().mediaActive = true;
+    const wrapper = mount(MediaTab);
+    try {
+      const button = (text: string) => wrapper.findAll('button').find(item => item.text().includes(text))!;
+      await button('Clear artwork').trigger('click');
+      expect(wrapper.find('img[alt="Media artwork preview"]').exists()).toBe(false);
+      expect(wrapper.text()).toContain('No cover');
+      expect(thumbnail).not.toHaveBeenCalled();
+      await button('Send artwork').trigger('click');
+      expect(thumbnail).toHaveBeenCalledExactlyOnceWith({
+        thumbnail: 'data:image/png;base64,',
+        primaryColor: '#000000',
+        secondaryColor: '#000000',
+        tertiaryColor: '#000000',
+        textColor: '#000000',
+        highContrastColor: '#000000',
+      });
+    }
+    finally {
+      wrapper.unmount();
+    }
+  });
+
   it('associates artwork file and palette inputs with labels', async () => {
     const { default: MediaTab } = await import('../../src/tabs/MediaTab.vue');
     const wrapper = mount(MediaTab);

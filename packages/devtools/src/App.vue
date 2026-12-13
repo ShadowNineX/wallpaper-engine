@@ -89,6 +89,8 @@ const audioStatus = computed<TabStatus>(() => {
     return { label: 'Off', tone: 'neutral' };
   if (listenerCounts.value.audio === 0)
     return { label: 'No listener', tone: 'warning' };
+  if (store.general.paused)
+    return { label: 'Paused', tone: 'warning' };
   return { label: AUDIO_MODE_LABELS[audioState.mode], tone: 'positive' };
 });
 const tabStatuses = computed<Partial<Record<TabId, TabStatus>>>(() => ({

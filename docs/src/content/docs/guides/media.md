@@ -22,6 +22,8 @@ For a complete page and Vite configuration, see the
 | `wallpaperRegisterMediaPlaybackListener` | `state` | Host-defined numeric playback state |
 | `wallpaperRegisterMediaTimelineListener` | `position`, `duration` | Current position and total duration in seconds |
 
+Initialize playback to stopped. A stopped player can omit the initial playback event. An empty PNG data URL (`data:image/png;base64,`) indicates missing cover art, even though the string is truthy. Clear the image and fall back to your own colors in that case.
+
 Not every media player supplies timeline events. Keep the UI valid when the timeline callback never runs.
 
 ## Compare playback through host constants
@@ -84,6 +86,8 @@ window.wallpaperRegisterMediaStatusListener((event) => {
     return;
   media.properties = undefined;
   media.artwork = undefined;
+  cover.hidden = true;
+  cover.removeAttribute('src');
   media.playback = window.wallpaperMediaIntegration.PLAYBACK_STOPPED;
   media.position = 0;
   media.duration = 0;
@@ -94,6 +98,12 @@ window.wallpaperRegisterMediaPropertiesListener((event) => {
 });
 
 window.wallpaperRegisterMediaThumbnailListener((event) => {
+  cover.hidden = !event.thumbnail || event.thumbnail.endsWith(',');
+  if (cover.hidden) {
+    media.artwork = undefined;
+    cover.removeAttribute('src');
+    return;
+  }
   media.artwork = event;
   cover.src = event.thumbnail;
 });

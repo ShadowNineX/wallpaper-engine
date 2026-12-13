@@ -1,4 +1,14 @@
-import type { WallpaperDividerProperty, WallpaperGroupProperty } from './project';
+import type {
+  WallpaperBoolProperty,
+  WallpaperColorProperty,
+  WallpaperComboProperty,
+  WallpaperDirectoryProperty,
+  WallpaperDividerProperty,
+  WallpaperFileProperty,
+  WallpaperGroupProperty,
+  WallpaperSliderProperty,
+  WallpaperTextInputProperty,
+} from './project';
 
 // ---------------------------------------------------------------------------
 // Runtime property values (received inside applyUserProperties)
@@ -13,56 +23,61 @@ import type { WallpaperDividerProperty, WallpaperGroupProperty } from './project
  * const [r, g, b] = props.myColor.value.split(' ').map(c => Math.ceil(+c * 255));
  * el.style.color = `rgb(${r},${g},${b})`;
  */
-export interface WallpaperColorValue {
+export interface WallpaperColorValue extends Partial<WallpaperColorProperty> {
   /** Color string `"R G B"` — each channel 0.0–1.0. */
   value: string;
 }
 
 /** Runtime value of a slider property. */
-export interface WallpaperSliderValue {
+export interface WallpaperSliderValue extends Partial<WallpaperSliderProperty> {
   value: number;
 }
 
 /** Runtime value of a checkbox (`bool`) property. */
-export interface WallpaperBoolValue {
+export interface WallpaperBoolValue extends Partial<WallpaperBoolProperty> {
   value: boolean;
 }
 
 /**
  * Runtime value of a combo (dropdown) property.
  * `value` is the hidden key configured in the editor;
- * `text` is the visible display label.
+ * `text` is the property title. Look up the selected label in the initial
+ * `options` or your schema. Updates may include only `value`.
+ *
+ * @example
+ * const label = properties.mode.options.find(option => option.value === update.mode?.value)?.label;
  */
-export interface WallpaperComboValue {
+export interface WallpaperComboValue extends Partial<WallpaperComboProperty> {
   /** The hidden value configured on the combo option. */
   value: string;
-  /** Display label of the selected option (may be a `ui_` localization token). */
-  text: string;
 }
 
 /** Runtime value of a text-input property. */
-export interface WallpaperTextValue {
+export interface WallpaperTextValue extends Partial<WallpaperTextInputProperty> {
   value: string;
 }
 
 /**
  * Runtime value of a file property.
- * Prepend `"file:///"` to `value` before using it as a URL.
+ * Normalize the original path with `toFileUrl` before using it as a URL.
  *
  * @example
- * img.src = 'file:///' + props.myImage.value;
+ * import { toFileUrl } from 'wallpaper-engine/helpers';
+ * if (props.myImage?.value)
+ *   img.src = toFileUrl(props.myImage.value);
  */
-export interface WallpaperFileValue {
-  /** File path — prepend `"file:///"` before use as a URL. */
+export interface WallpaperFileValue extends Partial<WallpaperFileProperty> {
+  /** Host path or browser object URL. An empty string clears the selection. */
   value: string;
 }
 
 /**
- * Runtime value of a directory property in `ondemand` mode.
+ * Runtime value of a directory property in either mode.
  * An empty string means no directory is currently selected.
- * Call `wallpaperRequestRandomFileForProperty` to retrieve a random file.
+ * Use `wallpaperRequestRandomFileForProperty` for `ondemand` and the file
+ * change callbacks for `fetchall`.
  */
-export interface WallpaperDirectoryValue {
+export interface WallpaperDirectoryValue extends Partial<WallpaperDirectoryProperty> {
   /** Directory path, or empty string when no directory is selected. */
   value: string;
 }
@@ -93,8 +108,8 @@ export type WallpaperPropertyRuntimeDescriptor = WallpaperDividerProperty | Wall
 /**
  * Map of property key → current runtime value or layout metadata passed to
  * `wallpaperPropertyListener.applyUserProperties`.
- * On first load all properties are present; on subsequent calls only the
- * changed ones are included — always guard with `if (properties.key)`.
+ * On first load definitions include metadata. Later changes can contain just
+ * the changed keys and their `value` fields. Guard with `if (properties.key)`.
  * Before reading `.value` on this broad map, check `'value' in property`.
  */
 export type WallpaperUserProperties = Record<
@@ -106,6 +121,23 @@ export type WallpaperUserProperties = Record<
 export interface WallpaperGeneralProperties {
   /** Current FPS limit set by the user in Wallpaper Engine settings. `0` = unlimited. */
   fps?: number;
+  /** Wallpaper Engine language code, such as `en-us` or `zh-chs`. */
+  language?: string;
+}
+
+/**
+ * Synchronous mode queries for the lifetime of this page.
+ *
+ * @example
+ * const utilities = window.wallpaperGetUtilities();
+ * if (utilities.isScreensaver())
+ *   document.body.classList.add('screensaver');
+ */
+export interface WallpaperUtilities {
+  /** True when running as a screensaver. */
+  isScreensaver: () => boolean;
+  /** True when running as a desktop wallpaper. */
+  isWallpaper: () => boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -147,8 +179,8 @@ export interface WallpaperPropertyListener {
   setPaused?: (isPaused: boolean) => void;
   /**
    * Called for `directory` properties in `fetchall` mode when files are
-   * added or modified in the selected directory. Prepend `"file:///"` to
-   * each path before using it as a URL.
+   * added or modified in the selected directory. This may run before the
+   * first property update. Keep path identities and use `toFileUrl` for display.
    */
   userDirectoryFilesAddedOrChanged?: (
     propertyName: string,
@@ -228,17 +260,23 @@ export interface WallpaperMediaPropertiesEvent {
 
 /**
  * Event fired by `wallpaperRegisterMediaThumbnailListener` when album art changes.
- * Assign `event.thumbnail` directly to `img.src`.
+ * A PNG data URL with no bytes signals missing art. Clear stale artwork and colors.
  *
  * @example
  * window.wallpaperRegisterMediaThumbnailListener((e) => {
- *   document.getElementById('cover').src = e.thumbnail;
+ *   if (!e.thumbnail || e.thumbnail.endsWith(',')) {
+ *     cover.removeAttribute('src');
+ *     document.body.style.background = '';
+ *     titleEl.style.color = '';
+ *     return;
+ *   }
+ *   cover.src = e.thumbnail;
  *   document.body.style.background = e.primaryColor;
  *   titleEl.style.color = e.textColor;
  * });
  */
 export interface WallpaperMediaThumbnailEvent {
-  /** Base64-encoded PNG of the album art — usable directly as `img.src`. */
+  /** PNG data URL, possibly just `data:image/png;base64,`. */
   thumbnail: string;
   /** Dominant color extracted from the thumbnail. */
   primaryColor: string;

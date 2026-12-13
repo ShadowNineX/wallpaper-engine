@@ -67,12 +67,12 @@
     }
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^9.5.1",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@antfu/eslint-config": "^10.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "colorjs.io": "^0.7.1",
     "fast-average-color": "^9.6.0",
-    "tsdown": "^0.22.14",
-    "vite": "^8.3.4",
-    "vitest": "^4.1.12"
+    "tsdown": "^0.23.10",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

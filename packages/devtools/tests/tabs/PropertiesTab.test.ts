@@ -39,8 +39,9 @@ describe('propertiesTab', () => {
 
       store.deliverAllProperties(false);
 
-      expect(applyUserProperties).toHaveBeenCalledWith({
+      expect(applyUserProperties.mock.calls[0]?.[0]).toMatchObject({
         ...builtInValues,
+        _d0: { type: 'divider', order: 0 },
         first: { value: true },
         second: { value: 'b' },
       });
@@ -86,8 +87,8 @@ describe('propertiesTab', () => {
     expect(divider.element.previousElementSibling?.getAttribute('title')).toBe('first · textinput');
     expect(divider.element.nextElementSibling?.getAttribute('title')).toBe('last · textinput');
     store.deliverAllProperties(false);
-    expect(applyUserProperties.mock.calls[0]?.[0]).not.toHaveProperty('outside');
-    expect(applyUserProperties.mock.calls[0]?.[0]).not.toHaveProperty('conditional');
+    expect(applyUserProperties.mock.calls[0]?.[0]).toHaveProperty('outside.type', 'divider');
+    expect(applyUserProperties.mock.calls[0]?.[0]).toHaveProperty('conditional.type', 'divider');
 
     store.currentValues.enabled = { value: false };
     await nextTick();
@@ -124,12 +125,13 @@ describe('propertiesTab', () => {
       .find(button => button.text().includes('Replay all'))
       ?.trigger('click');
 
-    expect(applyUserProperties).toHaveBeenCalledWith({
+    expect(applyUserProperties.mock.calls[0]?.[0]).toMatchObject({
       ...builtInValues,
+      _d0: { type: 'divider', order: 0 },
       first: { value: true },
       second: { value: 'b' },
     });
-    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60 });
+    expect(applyGeneralProperties).toHaveBeenCalledWith({ fps: 60, language: 'en-us' });
     expect(setPaused).toHaveBeenCalledWith(false);
   });
 
@@ -327,7 +329,7 @@ describe('propertiesTab', () => {
     expect(wrapper.text()).not.toContain('Advanced setting');
 
     store.currentValues.enabled = { value: true };
-    store.currentValues.mode = { value: 'advanced', text: 'Advanced' };
+    store.currentValues.mode = { value: 'advanced' };
     await nextTick();
 
     expect(wrapper.text()).toContain('Advanced setting');
@@ -340,12 +342,38 @@ describe('propertiesTab', () => {
       .findAll('button')
       .find(button => button.text().includes('Replay all'))
       ?.trigger('click');
-    expect(applyUserProperties).toHaveBeenCalledWith({
+    expect(applyUserProperties.mock.calls[0]?.[0]).toMatchObject({
       ...builtInValues,
       enabled: { value: false },
-      mode: { value: 'advanced', text: 'Advanced' },
+      mode: { value: 'advanced', text: 'Mode' },
       advanced: { value: 'kept' },
     });
+  });
+
+  it('reacts to text conditions without treating a missing option as enabled', async () => {
+    window.__WE_DEVTOOLS_CONFIG__ = {
+      properties: {
+        source: { type: 'textinput', text: 'Source', value: '' },
+        remote: { type: 'bool', text: 'Refresh URL', value: true, condition: 'source.value.startsWith("https://")' },
+        disabled: { type: 'bool', text: 'Missing setting', value: true, condition: 'absent.value == true' },
+      },
+      localization: {},
+    };
+    const [{ default: PropertiesTab }, { useDevtoolsStore }] = await Promise.all([
+      import('../../src/tabs/PropertiesTab.vue'),
+      import('../../src/store'),
+    ]);
+    const wrapper = mount(PropertiesTab);
+    try {
+      expect(wrapper.text()).not.toContain('Refresh URL');
+      expect(wrapper.text()).not.toContain('Missing setting');
+      useDevtoolsStore().currentValues.source = { value: 'https://example.com' };
+      await nextTick();
+      expect(wrapper.text()).toContain('Refresh URL');
+    }
+    finally {
+      wrapper.unmount();
+    }
   });
 
   it('hides groups whose display condition is false with their contained properties', async () => {

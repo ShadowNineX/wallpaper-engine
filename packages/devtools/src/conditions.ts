@@ -6,10 +6,15 @@ export interface ConditionPropertyValue {
 /** Property values available to a Wallpaper Engine display condition. */
 export type ConditionValues = Record<string, ConditionPropertyValue | undefined>;
 
-type Primitive = boolean | number | string | null;
+type Primitive = ConditionPropertyValue['value'] | undefined;
+type Result = Primitive | string[];
 
 type TokenKind
   = | 'and'
+    | 'question'
+    | 'colon'
+    | 'comma'
+    | 'member'
     | 'eof'
     | 'equal'
     | 'greater'
@@ -28,11 +33,13 @@ type TokenKind
 
 interface Token {
   kind: TokenKind;
-  value?: Primitive | string;
+  value?: Primitive;
 }
 
 type Expression
   = | { type: 'binary'; left: Expression; operator: TokenKind; right: Expression }
+    | { type: 'conditional'; test: Expression; yes: Expression; no: Expression }
+    | { type: 'member'; target: Expression; name: string; args: Expression[] }
     | { type: 'literal'; value: Primitive }
     | { key: string; type: 'reference' }
     | { expression: Expression; type: 'not' };
@@ -56,6 +63,9 @@ const OPERATORS: ReadonlyArray<readonly [string, TokenKind]> = [
   ['>', 'greater'],
   ['<', 'less'],
   ['!', 'not'],
+  ['?', 'question'],
+  [':', 'colon'],
+  [',', 'comma'],
   ['(', 'openParen'],
   [')', 'closeParen'],
 ];
@@ -64,11 +74,8 @@ const invalidExpressions = new Set<string>();
 const warnedExpressions = new Set<string>();
 
 /**
- * Evaluates the documented, comparison-only subset of Wallpaper Engine display
- * conditions without executing author-provided JavaScript.
- *
- * Invalid expressions and missing property references stay visible so authors
- * can correct them in the simulator.
+ * Evaluates Wallpaper Engine conditions without executing author JavaScript.
+ * Unknown keys have no value. Invalid expressions keep the control visible.
  */
 export function isConditionVisible(
   condition: string | undefined,
@@ -106,18 +113,16 @@ function getExpression(source: string): Expression {
   }
 }
 
-function evaluate(expression: Expression, values: ConditionValues): Primitive {
+function evaluate(expression: Expression, values: ConditionValues): Result {
   switch (expression.type) {
     case 'literal':
       return expression.value;
-    case 'reference': {
-      if (!Object.hasOwn(values, expression.key))
-        throw new Error(`Property "${expression.key}" is not available.`);
-      const property = values[expression.key];
-      if (!property)
-        throw new Error(`Property "${expression.key}" is not available.`);
-      return property.value;
-    }
+    case 'reference':
+      return Object.hasOwn(values, expression.key) ? values[expression.key]?.value : undefined;
+    case 'conditional':
+      return evaluate(evaluate(expression.test, values) ? expression.yes : expression.no, values);
+    case 'member':
+      return evaluateMember(expression, values);
     case 'not':
       return !evaluate(expression.expression, values);
     case 'binary':
@@ -125,44 +130,55 @@ function evaluate(expression: Expression, values: ConditionValues): Primitive {
   }
 }
 
-function evaluateBinary(expression: Extract<Expression, { type: 'binary' }>, values: ConditionValues): boolean {
-  const left = evaluate(expression.left, values);
-  if (expression.operator === 'and')
-    return Boolean(left) && Boolean(evaluate(expression.right, values));
-  if (expression.operator === 'or')
-    return Boolean(left) || Boolean(evaluate(expression.right, values));
+// Only the documented text operations are callable. Never look up a method
+// by an author-supplied key on a JavaScript object.
+function evaluateMember(expression: Extract<Expression, { type: 'member' }>, values: ConditionValues): Result {
+  const target = evaluate(expression.target, values);
+  if (expression.name === 'length' && (typeof target === 'string' || Array.isArray(target)))
+    return target.length;
+  if (typeof target !== 'string')
+    throw new TypeError('Expected text for a display condition.');
 
-  const right = evaluate(expression.right, values);
-  switch (expression.operator) {
-    case 'equal': return looselyEqual(left, right);
-    case 'notEqual': return !looselyEqual(left, right);
-    case 'strictEqual': return left === right;
-    case 'strictNotEqual': return left !== right;
-    case 'greater': return typeof left === 'number' && typeof right === 'number' && left > right;
-    case 'greaterEqual': return typeof left === 'number' && typeof right === 'number' && left >= right;
-    case 'less': return typeof left === 'number' && typeof right === 'number' && left < right;
-    case 'lessEqual': return typeof left === 'number' && typeof right === 'number' && left <= right;
-    default:
-      throw new Error('Unsupported comparison operator.');
+  const [first, second] = expression.args;
+  const search = first ? String(evaluate(first, values)) : undefined;
+  const position = second ? Number(evaluate(second, values)) : undefined;
+  switch (expression.name) {
+    case 'includes': return target.includes(String(search), position);
+    case 'startsWith': return target.startsWith(String(search), position);
+    case 'endsWith': return target.endsWith(String(search), position);
+    case 'indexOf': return target.indexOf(String(search), position);
+    case 'split': return search === undefined ? [target] : target.split(search, position);
+    default: throw new Error('Unsupported text function.');
   }
 }
 
-// This mirrors JavaScript's equality coercion for the only values this parser
-// accepts, without executing the author-provided condition.
-function looselyEqual(left: Primitive, right: Primitive): boolean {
-  if (typeof left === typeof right)
-    return left === right;
-  if (left === null || right === null)
-    return false;
-  if (typeof left === 'boolean')
-    return looselyEqual(Number(left), right);
-  if (typeof right === 'boolean')
-    return looselyEqual(left, Number(right));
-  if (typeof left === 'number' && typeof right === 'string')
-    return left === Number(right);
-  if (typeof left === 'string' && typeof right === 'number')
-    return Number(left) === right;
-  return false;
+function evaluateBinary(expression: Extract<Expression, { type: 'binary' }>, values: ConditionValues): Result {
+  const left = evaluate(expression.left, values);
+  if (expression.operator === 'and')
+    return left && evaluate(expression.right, values);
+  if (expression.operator === 'or')
+    return left || evaluate(expression.right, values);
+
+  const right = evaluate(expression.right, values);
+  switch (expression.operator) {
+    // Match the native distinction between loose and strict comparisons.
+    // eslint-disable-next-line eqeqeq
+    case 'equal': return left == right;
+    // eslint-disable-next-line eqeqeq
+    case 'notEqual': return left != right;
+    case 'strictEqual': return left === right;
+    case 'strictNotEqual': return left !== right;
+  }
+  const bothStrings = typeof left === 'string' && typeof right === 'string';
+  const a = bothStrings ? left : Number(left);
+  const b = bothStrings ? right : Number(right);
+  switch (expression.operator) {
+    case 'greater': return a > b;
+    case 'greaterEqual': return a >= b;
+    case 'less': return a < b;
+    case 'lessEqual': return a <= b;
+    default: throw new Error('Unsupported comparison operator.');
+  }
 }
 
 function warnOnce(condition: string, error: unknown): void {
@@ -178,6 +194,9 @@ function warnOnce(condition: string, error: unknown): void {
 function tokenize(source: string): Token[] {
   if (source.length > MAX_EXPRESSION_LENGTH)
     throw new Error('The expression is too long.');
+
+  if (source.includes('$'))
+    throw new Error('Display conditions cannot contain a dollar sign.');
 
   const tokens: Token[] = [];
   let index = 0;
@@ -209,11 +228,15 @@ function readToken(source: string, index: number): { nextIndex: number; token: T
     return { nextIndex: string.nextIndex, token: { kind: 'value', value: string.value } };
   }
 
-  const number = /^(?:\d+\.\d*|\.\d+|\d+)(?:e[+-]?\d+)?/i.exec(rest);
+  const member = /^\.\s*(length|includes|startsWith|endsWith|indexOf|split)\b/.exec(rest);
+  if (member)
+    return { nextIndex: index + member[0].length, token: { kind: 'member', value: member[1] } };
+
+  const number = /^[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:e[+-]?\d+)?/i.exec(rest);
   if (number)
     return { nextIndex: index + number[0].length, token: { kind: 'value', value: Number(number[0]) } };
 
-  const reference = /^([A-Za-z_$][\w$]*)\.value\b/.exec(rest);
+  const reference = /^([A-Za-z_]\w*)\s*\.\s*value\b/.exec(rest);
   if (reference)
     return { nextIndex: index + reference[0].length, token: { kind: 'reference', value: reference[1]! } };
 
@@ -262,10 +285,20 @@ class Parser {
   constructor(private readonly tokens: Token[]) {}
 
   parse(): Expression {
-    const expression = this.parseOr();
+    const expression = this.parseConditional();
     if (this.current.kind !== 'eof')
       throw new Error('Unexpected trailing condition content.');
     return expression;
+  }
+
+  private parseConditional(): Expression {
+    const test = this.parseOr();
+    if (this.current.kind !== 'question')
+      return test;
+    this.advance();
+    const yes = this.parseConditional();
+    this.expect('colon');
+    return { type: 'conditional', test, yes, no: this.parseConditional() };
   }
 
   private parseOr(): Expression {
@@ -298,9 +331,33 @@ class Parser {
       this.advance();
       return { type: 'not', expression: this.parseUnary() };
     }
+    let target = this.parsePrimary();
+    while (this.current.kind === 'member') {
+      const name = this.advance().value as string;
+      const args = name === 'length' ? [] : this.parseArguments();
+      target = { type: 'member', target, name, args };
+    }
+    return target;
+  }
+
+  private parseArguments(): Expression[] {
+    this.expect('openParen');
+    const args: Expression[] = [];
+    if (this.current.kind !== 'closeParen') {
+      args.push(this.parseConditional());
+      if (this.current.kind === 'comma') {
+        this.advance();
+        args.push(this.parseConditional());
+      }
+    }
+    this.expect('closeParen');
+    return args;
+  }
+
+  private parsePrimary(): Expression {
     if (this.current.kind === 'openParen') {
       this.advance();
-      const expression = this.parseOr();
+      const expression = this.parseConditional();
       this.expect('closeParen');
       return expression;
     }

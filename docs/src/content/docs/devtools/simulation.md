@@ -54,23 +54,25 @@ The panel adapts fields to narrow widths and respects reduced-motion preferences
 
 Each tab keeps its icon and live status visible and exposes that state to assistive technology. Callback readiness also appears beside the relevant controls; property keys and types remain available on their labels without occupying a second row. Controls show warnings or toasts when their matching callback is missing instead of silently pretending delivery succeeded.
 
+To try a different locale or screensaver mode, pass
+`devtools: { language: 'de-de', screensaver: true }` to the plugin. Defaults
+are `en-us` and wallpaper mode. The simulator checks the configured language
+first when translating property labels. Read the mode synchronously with
+`window.wallpaperGetUtilities()`. These options only affect development.
+
 ## Properties
 
 The Properties tab renders controls from the same property definitions passed to the plugin:
 
 - Built-in controls include scheme color, flip, color options, and audio recording.
   Color sliders appear when **Show color options** is enabled. The configured
-  `schemeColor` overrides the black fallback. Development's automatic audio mode
+  `schemeColor` overrides the gray fallback (`0.5 0.5 0.5`). Development's automatic audio mode
   includes audio recording; `supportsAudioProcessing: false` omits that property.
-- Changing a scalar, file, or `ondemand` directory control sends a partial `applyUserProperties` payload containing only that property. A `fetchall` directory control instead sends add/change/remove callbacks.
-- **Replay all** sends every current non-group, non-`fetchall` user property, replays selected `fetchall` files through `userDirectoryFilesAddedOrChanged`, and sends the current FPS and pause state.
-- **Reset defaults** restores every user property to its configured default, clears selected local files and directories, sends one complete non-`fetchall` default payload, and removes previously delivered `fetchall` files. Runtime FPS and pause state are left unchanged.
-- Group markers become collapsible sections; they are never sent as runtime property values.
-- Dividers render horizontal separators with optional labels, preserve group
-  membership and display conditions, and are excluded from runtime property values.
-- Display conditions react to property comparisons and boolean expressions. They
-  hide editor controls without removing values from runtime callbacks; unsupported
-  expressions remain visible with a warning.
+- Startup and **Replay all** deliver the current property definitions, including combo options, group and divider metadata, and both directory modes. Selected `fetchall` files replay through `userDirectoryFilesAddedOrChanged` **before** the definitions. Keep those entries when the folder value arrives. The current FPS, language and pause state follow.
+- Changing one editable control sends a partial `applyUserProperties` update with just that key and its `value`. A `fetchall` selection also sends separate file callbacks.
+- **Reset defaults** restores editable values in a single value-only payload. It clears selected local files and directories and removes previously delivered `fetchall` files. Runtime settings stay unchanged.
+- Groups become collapsible sections. Dividers become separators with optional labels. Both are layout metadata and have no inferred editable key.
+- [Display conditions](../../reference/web-api-coverage/#display-conditions) support comparisons, boolean and conditional operators, and text operations. A missing key has no value. Invalid expressions keep controls visible and produce a warning. Hidden values still reach the wallpaper.
 - Property labels and combo option labels resolve configured localization tokens.
 - File and directory controls filter local selections by configured image/video type.
 - Directory controls route `ondemand` requests and `fetchall` add/change/remove callbacks according to the definition.
@@ -81,7 +83,7 @@ A missing `wallpaperPropertyListener` produces visible feedback. Treat that as a
 
 | Control | Callback |
 | --- | --- |
-| FPS limit, 0–240 (`0` is unlimited) | `wallpaperPropertyListener.applyGeneralProperties({ fps })` |
+| FPS limit, 0–240 (`0` is unlimited) | `wallpaperPropertyListener.applyGeneralProperties({ fps, language })` |
 | Running / Paused | `wallpaperPropertyListener.setPaused(boolean)` |
 | Load LED plugin | `wallpaperPluginListener.onPluginLoaded('led', '0.0.0-dev')` |
 | Load iCUE plugin | `wallpaperPluginListener.onPluginLoaded('cue', '0.0.0-dev')` |
@@ -112,7 +114,7 @@ Property and audio sliders use tall pill handles and uncluttered tracks.
 Dragging and keyboard input retain each control's configured increment and
 precision.
 
-Active modes send at approximately 30 Hz. See [Audio](../../guides/audio/) for channel layout, clamping, detection, and the exact simulator-only generator distinctions.
+Active modes send at approximately 30 Hz while running. Pausing suspends simulated audio callbacks and clears the spectrum display. Resume to continue with the selected mode. See [Audio](../../guides/audio/) for channel layout, clamping, detection, and the exact simulator-only generator distinctions.
 
 ## Media
 
@@ -122,12 +124,12 @@ The Media tab drives all five media callback streams with controls for:
 - Enter title, artist, album title, and content type, including Unknown. Metadata callbacks always include all seven fields; `subTitle`, `albumArtist`, and `genres` start empty and have no dedicated controls.
 - Select playing, paused, or stopped using simulator playback constants.
 - Adjust timeline position and duration.
-- Select local artwork and send the resulting thumbnail.
+- Select local artwork and send the resulting thumbnail. Use **Clear artwork** then **Send artwork** to reproduce an empty PNG data URL with a black palette.
 - Inspect and change primary, secondary, tertiary, text, and high-contrast colors.
 
 A local image is decoded in the browser, resized to at most 1024 pixels on its longest side, converted to a PNG data URL, and used to derive a development palette. The artwork controls show progress and prevent sending a partially prepared image. Metadata and artwork remain editable while integration is disabled; enable integration to deliver them. This conversion and palette algorithm are simulator behavior. Wallpaper Engine supplies its own thumbnail and colors in production.
 
-Enabling integration sends the complete current media state. After enabling it, **Send metadata**, **Send timeline**, and **Send artwork** deliver their respective drafts; playback-state controls deliver immediately. Missing callbacks and callback failures produce feedback, and a failing listener does not prevent the others from receiving the event.
+The initial playback callback is skipped when stopped. Enabling integration explicitly sends the current media state. After enabling it, **Send metadata**, **Send timeline**, and **Send artwork** deliver their respective drafts; playback-state controls deliver immediately. Missing callbacks and callback failures produce feedback, and a failing listener does not prevent the others from receiving the event.
 
 ## Performance
 

@@ -8,26 +8,41 @@ package's public types, helpers, Vite output, and development simulator. The
 official documentation remains authoritative for behavior in the native
 Wallpaper Engine host.
 
+See the [JavaScript bridge](../javascript-bridge/) for public signatures, private names and the 2.8.52 preview results.
+
 ## Coverage matrix
 
 | Official surface | Public package | Helpers | Simulator | Status |
 | --- | --- | --- | --- | --- |
+| `wallpaperGetUtilities()` | `WallpaperUtilities` | — | Configurable wallpaper or screensaver mode | Wallpaper mode verified in a native preview |
 | `wallpaperPropertyListener` (`applyUserProperties`, `applyGeneralProperties`, `setPaused`, and directory change callbacks) | `WallpaperPropertyListener`, `WallpaperGeneralProperties` in [`types/listeners.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/types/listeners.ts) | — | Properties and Runtime tabs deliver startup and change callbacks | Covered |
 | User properties: `color`, `slider`, `bool`, `combo`, `textinput`, `file`, and `directory` | Builders and `WallpaperPropertyDefinition` in [`plugin/index.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/plugin/index.ts) and [`types/project.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/types/project.ts) | Color and file URL helpers | Properties tab supports groups, conditions, file selection, and directory selection | Covered |
 | Directory `ondemand` and `fetchall` modes | `WallpaperDirectoryProperty` and listener callback types | `toFileUrl` | Browser-selected files are delivered as object URLs; random-file and add/remove callbacks are simulated | Covered with browser limits |
-| FPS limits and pausing | `WallpaperGeneralProperties` and `setPaused` | `createFpsLimiter` | Runtime tab sends limits and pause callbacks | Covered |
+| FPS limits, language and pausing | `WallpaperGeneralProperties` and `setPaused` | `createFpsLimiter` | Runtime tab sends limits, configured language and pause callbacks | Covered |
 | Audio visualization (`wallpaperRegisterAudioListener`) | Ambient global in `types/window.ts`; `number[]` callback | Audio analysis and channel helpers in [`helpers.ts`](https://github.com/ShadowNineX/wallpaper-engine/blob/main/packages/wallpaper-engine/src/helpers.ts) | Audio tab emits configurable virtual 128-sample frames | Covered |
 | `supportsaudioprocessing` in `project.json` | `WallpaperProjectGeneral` and plugin detection/override | — | — | Covered |
 | Media status, properties, thumbnail, playback, and timeline listeners | Event interfaces and ambient globals in `types/listeners.ts` and `types/window.ts` | Playback-state and media helpers | Media tab sends all five event kinds | Covered |
 | LED plugin (`wpPlugins.led.setAllDevicesByImageData`) | `WallpaperLedPlugin` and `wallpaperPluginListener` | Frame/image-data helpers | Virtual device model only; no hardware access | Covered as simulator API, native hardware unverified |
 | Corsair iCUE (`window.cue`) | `WallpaperCuePlugin` plus protocol, device, LED position, and color types | — | Virtual keyboard queries, positions, RGB image frames, and per-LED colors | Covered as simulator API, native hardware unverified |
 | `project.json`: `file`, `title`, `type`, `general.properties`, `general.localization`, and `general.supportsaudioprocessing` | `WallpaperProject`, `WallpaperProjectGeneral`, localization and property types | — | — | Covered |
-| Display conditions and property groups | `condition` and `WallpaperGroupProperty` | — | Reactive visibility for property comparisons, boolean operators, and groups | Documented comparisons supported; arbitrary JavaScript is not executed |
+| Display conditions and property groups | `condition` and `WallpaperGroupProperty` | — | Reactive group and control visibility | Documented operators and text operations, with parser limits |
 | Property localization | `WallpaperLocalization` and plugin `localization` option | — | Localized labels are available to the simulator configuration | Covered |
 
 ## Display conditions
 
-The simulator supports property references such as `showclock.value`, boolean, numeric and string comparisons, `&&`, `||`, `!`, and parentheses. Conditions affect editor visibility only; hidden values still reach runtime callbacks. Unsupported expressions or missing references stay visible and produce a warning. Native Wallpaper Engine remains authoritative for arbitrary JavaScript condition behavior.
+Use property references such as `showclock.value`, comparisons, signed numbers,
+strings, `&&`, `||`, `!`, parentheses, and the conditional operator (`a ? b : c`).
+The simulator recognizes text length, `includes`, `startsWith`, `endsWith`,
+`indexOf` and `split`. For example, `hostnames.value.split(",").length > 1`
+shows a control only when there are multiple comma-separated entries.
+
+A missing key has no value. `missing.value == true` hides the control and
+`!missing.value` shows it. A false group condition hides its members. Hidden
+values still reach runtime callbacks. Invalid syntax, dollar signs, unsupported
+members or expressions above 2,048 characters or 256 tokens keep controls visible
+and produce a warning. The simulator parses a fixed grammar and never evaluates
+arbitrary JavaScript. Check the [native expression rules](https://docs.wallpaperengine.io/en/web/customization/displaycondition.html)
+when authoring conditions.
 
 ## Native runtime boundaries
 
@@ -50,6 +65,10 @@ access or reproduce native absolute-path permissions; this is an intentional
 development boundary.
 
 ## Installed-host verification
+
+The [2.8.52 preview](../javascript-bridge/#evidence-and-limits) confirmed live media timeline and `fetchall` additions and removals. The earlier review below records the evidence for the original simulator fixes.
+
+### Historical review of 2.8.42
 
 The 2026-10-23 review used the installed Wallpaper Engine **2.8.42** files,
 read-only IDA analysis, and native web-preview callbacks captured on 2026-10-22.
@@ -107,11 +126,11 @@ The callback review also checked partial property updates, 128-sample audio
 frames, plugin startup readiness, and image loading through file-property and
 on-demand directory paths. Live media timeline delivery, native fetch-all
 directory delivery, physical RGB hardware, and compatibility with other host
-versions remain unqualified. Static analysis and simulator tests do not
-establish those live-host behaviors.
+versions were outside that earlier review.
 
 ## Official references
 
+- [Utilities](https://docs.wallpaperengine.io/en/web/api/utilities.html)
 - [Property listener API](https://docs.wallpaperengine.io/en/web/api/propertylistener.html)
 - [User properties](https://docs.wallpaperengine.io/en/web/customization/properties.html)
 - [Display conditions](https://docs.wallpaperengine.io/en/web/customization/displaycondition.html)

@@ -56,7 +56,7 @@ const gallery = directoryProperty({
 });
 ```
 
-The property callback's `value` is the selected directory path. Route files through the callbacks for that mode.
+In either mode the property callback can supply the selected directory path. Set up collection handlers immediately because file events may arrive first. Route files through the callbacks for that mode.
 
 | Mode | Request | Delivery | Application state |
 | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ function requestRandomImage(): void {
   window.wallpaperRequestRandomFileForProperty(
     'randomimages',
     (propertyName, filePath) => {
-      if (propertyName !== 'randomimages')
+      if (propertyName !== 'randomimages' || !filePath)
         return;
       randomImage.src = toFileUrl(filePath);
     },
@@ -78,7 +78,7 @@ function requestRandomImage(): void {
 }
 ```
 
-Request after the directory property becomes non-empty and whenever the application wants another random file. An empty path means no file is currently available; handle it without constructing a URL.
+The reply is asynchronous. Request after the directory property becomes non-empty and whenever the application wants another random file. An empty path means no file is currently available; handle it without constructing a URL.
 
 ### `fetchall`: maintain a collection
 

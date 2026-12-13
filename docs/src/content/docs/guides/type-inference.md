@@ -113,14 +113,14 @@ to use the configured override or built-output detection.
 
 ## Inferred runtime values
 
-Definitions include editor metadata; callbacks contain host-shaped wrappers:
+Each editable callback wrapper requires a value. Other definition fields are optional because later updates can omit startup metadata.
 
 | Property kind | Callback wrapper |
 | --- | --- |
 | `color` | `{ value: string }`, normalized host color |
 | `slider` | `{ value: number }` |
 | `bool` | `{ value: boolean }` |
-| `combo` | `{ value: string; text: string }` |
+| `combo` | `{ value: string }` with optional `text` (property title) and `options` |
 | `textinput` | `{ value: string }` |
 | `file` | `{ value: string }` |
 | `directory` | `{ value: string }` |

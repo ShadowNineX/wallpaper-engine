@@ -158,8 +158,8 @@ function applyOutput(frame: number[]): void {
     frame[index] = (frame[index] ?? 0) * audioSettings.output;
 }
 
-function tick(): void {
-  if (listenerFns.audio.length === 0) {
+function tick(runtime?: { paused: boolean }): void {
+  if (runtime?.paused || listenerFns.audio.length === 0) {
     lastTickTime = undefined;
     return;
   }
@@ -188,7 +188,7 @@ export function resetAudioSettings(): void {
   Object.assign(audioSettings, DEFAULT_AUDIO_SETTINGS);
 }
 
-export function setAudioMode(mode: AudioMode): void {
+export function setAudioMode(mode: AudioMode, runtime?: { paused: boolean }): void {
   if (remoteMode) {
     audioState.mode = mode;
     remoteMode(mode);
@@ -208,5 +208,5 @@ export function setAudioMode(mode: AudioMode): void {
     lastFrame.value = [];
     return;
   }
-  timer = globalThis.setInterval(tick, 1000 / 30);
+  timer = globalThis.setInterval(tick, 1000 / 30, runtime);
 }
