@@ -108,7 +108,9 @@ bun run dev:demo
 
 Use `bun run dev:docs` to work on the documentation. Before submitting changes, run `bun run lint`, `bun run typecheck`, and `bun run test:run`.
 
-The root build bundles devtools before building the library. Build the documentation separately with `bun run build:docs`. Use `bun run --filter=demo build:portable` to build the demo without creating a link in the Wallpaper Engine installation.
+The root build bundles devtools before building the library. Both `bun run dev:docs` and `bun run build:docs` run that build and prepare the [Aether playground](https://shadowninex.github.io/wallpaper-engine/examples/aether/) in `docs/public/aether/`. Restart the docs server after demo or simulator changes to refresh the generated preview. The editor loads StackBlitz on demand with the demo source and published package. Its isolation worker is scoped to the docs' `playground/` route.
+
+Use `bun run --filter=demo build:portable` to build the demo without creating a link in the Wallpaper Engine installation.
 
 ## License
 

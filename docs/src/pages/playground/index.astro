@@ -1,0 +1,145 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href={`${base}/favicon.svg`} />
+    <title>Edit Aether | wallpaper-engine</title>
+  </head>
+  <body>
+    <header>
+      <a href={`${base}/examples/aether/`}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 12H4m7-7-7 7 7 7"></path>
+        </svg>
+        Aether docs
+      </a>
+      <span role="status">Preparing the editor…</span>
+      <a id="preview" href={`${base}/aether/index.html`}>Run preview</a>
+      <button hidden>Open in new tab</button>
+    </header>
+    <main>
+      <div id="editor">
+        <noscript>Enable JavaScript to run the StackBlitz editor.</noscript>
+      </div>
+    </main>
+  </body>
+</html>
+
+<script>
+  import type { Project } from '@stackblitz/sdk';
+
+  // WebContainers require an isolated top-level document. On a static host
+  // the first navigation installs the worker for /playground/ only.
+  async function isolate() {
+    if (window.crossOriginIsolated)
+      return true;
+    if (!navigator.serviceWorker || navigator.serviceWorker.controller)
+      return false;
+
+    const path = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/playground/`;
+    if (!location.pathname.startsWith(path))
+      return false;
+    await navigator.serviceWorker.register(`${path}isolate.js`, { scope: path });
+    await navigator.serviceWorker.ready;
+    location.reload();
+  }
+
+  const status = document.querySelector<HTMLElement>('[role=status]')!;
+  const mount = document.querySelector<HTMLElement>('#editor')!;
+
+  async function launch() {
+    const isolated = await isolate().catch(() => false);
+    if (isolated === undefined)
+      return;
+    const preview = document.querySelector<HTMLAnchorElement>('#preview')!;
+    const response = await fetch(new URL('files.json', preview.href));
+    if (!response.ok)
+      throw new Error('Missing demo files');
+
+    const { default: sdk } = await import('@stackblitz/sdk');
+    const project: Project = {
+      title: 'Aether — Wallpaper Engine',
+      template: 'node',
+      files: await response.json(),
+    };
+    const options = { openFile: 'src/wallpaper.ts', startScript: 'dev' };
+    const launchTab = document.querySelector('button')!;
+    launchTab.hidden = false;
+    launchTab.onclick = () => sdk.openProject(project, options);
+    if (!isolated) {
+      status.textContent = 'Browser isolation unavailable.';
+      mount.textContent = 'Open StackBlitz in a new tab to edit Aether, or run the preview here.';
+      return;
+    }
+
+    status.textContent = 'Connecting to StackBlitz…';
+    const ready = sdk.embedProject(mount, project, {
+      ...options,
+      theme: matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark',
+      height: '100%',
+      clickToLoad: false,
+      crossOriginIsolated: true,
+    });
+    const frame = document.querySelector('iframe');
+    if (frame)
+      frame.title = 'Edit Aether in a StackBlitz WebContainer';
+    await ready;
+    status.textContent = 'Save a fork in StackBlitz to keep your edits.';
+  }
+
+  launch().catch(() => {
+    status.textContent = 'Could not connect to StackBlitz.';
+    if (mount.isConnected)
+      mount.textContent = 'Check your connection and reload, or run the preview without StackBlitz.';
+  });
+</script>
+
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body {
+    height: 100dvh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: light-dark(#fbfdff, #0b111b);
+    color: light-dark(#18263a, #e7eef8);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0.5rem 1rem;
+    background: light-dark(#f4f8fd, #0f1724);
+    font-size: 0.88rem;
+  }
+  a, button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+  }
+  a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+  button { border: 0; border-radius: 0.6rem; padding: 0.5rem 0.8rem; color: #08111f; background: #93c5fd; }
+  button:hover { background: #bfdbfe; }
+  [hidden] { display: none; }
+  span { flex: 1; color: light-dark(#34465f, #c3d0e2); }
+  main { flex: 1; min-height: 0; display: grid; place-items: center; grid-template: 100% / 100%; }
+  div { padding: 1rem; text-wrap: balance; text-align: center; }
+  main :global(iframe) { border: 0; width: 100%; height: 100%; }
+  @media (max-width: 46rem) {
+    header { justify-content: space-between; padding: 0.5rem; gap: 0.25rem 0.5rem; font-size: 0.82rem; }
+    span { order: 1; flex-basis: 100%; }
+  }
+</style>

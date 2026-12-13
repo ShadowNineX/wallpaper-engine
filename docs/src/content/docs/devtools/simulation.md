@@ -3,7 +3,9 @@ title: Development Simulation
 description: Use the serve-only Vite overlay to drive property, runtime, audio, media, file, LED, and iCUE host callbacks.
 ---
 
-`wallpaperEnginePlugin()` injects a self-contained host simulator during Vite's `serve` mode. Production builds omit it. Disable development injection explicitly when needed:
+Try the [Aether playground](../../examples/aether/) to send property, audio and media events to a running wallpaper.
+
+`wallpaperEnginePlugin()` injects a self-contained host simulator during Vite's `serve` mode. Production builds omit it. To disable development injection, set `devtools` to `false`.
 
 ```ts
 wallpaperEnginePlugin({

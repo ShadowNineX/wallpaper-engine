@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "docs/public/aether/assets/index-BvHHMqCs.css"
+        ],
+        "createdAt": "2026-12-13T07:47:39.029Z",
+        "reason": "Codex review: The generated Aether example uses the existing demo/src/style.css local font stack. The docs typography is separate."
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "docs/public/aether/index.html"
+        ],
+        "createdAt": "2026-12-13T07:47:39.100Z",
+        "reason": "Codex review: This is the generated Aether wallpaper. Its live audio indicator, clock and media timeline intentionally use light effects from the original demo."
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "docs/public/aether/index.html"
+        ],
+        "createdAt": "2026-12-13T07:47:39.169Z",
+        "reason": "Codex review: The generated wallpaper shades the area behind metadata for readability and uses the track palette for missing artwork. These are Aether scene elements."
+      }
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+---
+import DefaultHero from '@astrojs/starlight/components/Hero.astro';
+import { Icon } from '@astrojs/starlight/components';
+import AetherPlayground from './AetherPlayground.astro';
+---
+
+{Astro.locals.starlightRoute.entry.id === '' ? (
+  <div class="intro">
+    <div>
+      <h1 id="_top">Web wallpapers <span>with TypeScript</span></h1>
+      <p>Build for Wallpaper Engine with Vite. Define your controls once, then test properties, audio and media in your browser.</p>
+      <nav aria-label="Start building">
+        <a href="./getting-started/quick-start/">Quick start <Icon name="right-arrow" size="1.2rem" /></a>
+        <a href="./reference/">API reference</a>
+      </nav>
+    </div>
+    <AetherPlayground />
+  </div>
+) : <DefaultHero />}
+
+<style>
+  .intro {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    align-items: center;
+    gap: clamp(2rem, 5vw, 4rem);
+    padding-block: clamp(1.75rem, 4vw, 3.75rem) clamp(2.5rem, 6vw, 5rem);
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+  }
+  h1 {
+    font-size: clamp(2.5rem, 4.65vw, 3.85rem);
+    font-weight: 780;
+    line-height: 1.06;
+    color: var(--sl-color-white);
+    letter-spacing: -0.04em;
+  }
+  h1 span { color: var(--sl-color-accent); display: block; }
+  p {
+    margin-top: 1.25rem;
+    color: var(--sl-color-gray-2);
+    font-size: clamp(1rem, 1.4vw, 1.15rem);
+    line-height: 1.65;
+    max-width: 44ch;
+    text-wrap: pretty;
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 1.75rem;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    border-radius: 0.7rem;
+    padding: 0.65rem 1.15rem;
+    min-height: 2.85rem;
+    font-weight: 650;
+    line-height: 1.35;
+    text-decoration: none;
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg-inline-code);
+    transition: background-color 150ms ease-out;
+  }
+  a:hover { background: var(--sl-color-hairline-light); }
+  a:first-child { color: var(--we-selection-text); background: var(--sl-color-accent); }
+  a:first-child:hover { background: color-mix(in srgb, var(--sl-color-accent) 82%, var(--sl-color-white)); }
+  @media (max-width: 49.99rem) {
+    .intro { grid-template-columns: 1fr; padding-top: 1rem; }
+    h1 { font-size: clamp(2rem, 8.6vw, 3.5rem); }
+    p { margin-top: 1rem; }
+    nav { margin-top: 1.2rem; }
+    a { font-size: 0.93rem; padding-inline: 0.85rem; }
+  }
+</style>

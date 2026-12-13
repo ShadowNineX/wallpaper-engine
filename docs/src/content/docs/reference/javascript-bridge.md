@@ -115,8 +115,10 @@ Do not assume event order or timeline support from every player.
 
 Assign `window.wallpaperPluginListener.onPluginLoaded(name, version)` by
 setting the whole listener object at startup. Both arguments are strings.
-Wait for the matching name and check that its object exists. The preview
-reported `led` and `cue`. Other plugins may register other names.
+Wait for the matching name and check that its object exists. The native
+preview probe reported `led` and `cue`. For hardware tests use an applied
+wallpaper with the plugin enabled. The editor preview can skip these events.
+Check the device count before attempting an update.
 
 | Receiver | Method | Input or callback result |
 | --- | --- | --- |
@@ -126,7 +128,7 @@ reported `led` and `cue`. Other plugins may register other names.
 | `window.cue` | `getDeviceInfo(index, callback)` | Device type, model, physical and logical layouts, LED count and capabilities |
 | `window.cue` | `getLedPositionsByDeviceIndex(index, callback)` | LED IDs, names and rectangles for one device |
 | `window.cue` | `setLedsColorsAsync(colors)` | Array of `{ ledId, r, g, b }` |
-| `window.cue` | `setAllLedsColorsAsync(devices, color)` | One device index or an array, plus a `CueLedColor` |
+| `window.cue` | `setAllLedsColorsAsync(devices, color)` | One device index or an array, plus RGB. The [package signature](../web-api-coverage/#known-differences) additionally requires an LED ID. |
 | `window.cue` | `setLedColorsByImageData(devices, rgb, width, height)` | One device index or an array, plus an RGB frame |
 
 Use three bytes per pixel without alpha and dimensions of at least 2×2.

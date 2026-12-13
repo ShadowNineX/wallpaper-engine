@@ -27,7 +27,20 @@ See the [JavaScript bridge](../javascript-bridge/) for public signatures, privat
 | Corsair iCUE (`window.cue`) | `WallpaperCuePlugin` plus protocol, device, LED position, and color types | — | Virtual keyboard queries, positions, RGB image frames, and per-LED colors | Covered as simulator API, native hardware unverified |
 | `project.json`: `file`, `title`, `type`, `general.properties`, `general.localization`, and `general.supportsaudioprocessing` | `WallpaperProject`, `WallpaperProjectGeneral`, localization and property types | — | — | Covered |
 | Display conditions and property groups | `condition` and `WallpaperGroupProperty` | — | Reactive group and control visibility | Documented operators and text operations, with parser limits |
-| Property localization | `WallpaperLocalization` and plugin `localization` option | — | Localized labels are available to the simulator configuration | Covered |
+| Property localization | `WallpaperLocalization` and plugin `localization` option | — | Legacy `ui_` tokens | Partial |
+
+## Known differences
+
+The SDK declares the JavaScript entry points in the [official web reference](https://docs.wallpaperengine.io/web/ai-reference.md).
+Check these differences when moving a project between the simulator and the native host.
+
+| Area | Native behavior and package limits |
+| --- | --- |
+| [Layout](../../guides/property-schemas/#group-boundaries) | Builders cover groups and basic dividers. Explicit group ends, headings, descriptions, images and divider styles are editor features without typed builders. |
+| [Translations](../../guides/property-schemas/#localization) | Project labels use `user_` with an English fallback. The simulator currently translates `ui_` labels only. |
+| [Files](../../guides/files-and-directories/) | Native folder selection sends batches before the directory property. The simulator sends the property first. Extension filters and random-file sequencing also differ. |
+| [iCUE](https://docs.wallpaperengine.io/en/web/api/icue.md) | The host documents a string such as `CDT_Keyboard` for `deviceInfo.type`. The package and simulator use a number. The package also requires `ledId` for `setAllLedsColorsAsync`, where the host documents just RGB. Individual LED updates still need an ID. |
+| [Sliders](../../guides/property-schemas/#sliders) | The plugin and native editor derive different steps from precision. Set `step` explicitly for fractional sliders. |
 
 ## Display conditions
 
@@ -52,11 +65,10 @@ Embedded Framework (CEF). Use the [official debugging guide](https://docs.wallpa
 when validating native browser behavior; a normal browser or the simulator is
 not proof of native-host compatibility.
 
-The official getting-started guidance recommends bundling important assets
-locally, keeping the project directory dedicated, and handling arbitrary
-screen resolutions and aspect ratios. The web guide documents `.webm`, `.ogg`,
-and `.ogv` as the supported video extensions. See [Creating a Web Wallpaper](https://docs.wallpaperengine.io/en/web/first/gettingstarted.html)
-and the [Web Wallpaper Reference Guide](https://docs.wallpaperengine.io/en/web/overview.html).
+Keep assets local and test the [applied wallpaper](../../getting-started/desktop/)
+at several resolutions. File picker filters and decodable video formats are
+separate concerns. Check [file and directory filtering](../../guides/files-and-directories/#filtering)
+before choosing test media.
 
 File and directory properties are represented by native file paths in
 Wallpaper Engine and require the documented `file:///` prefix. In the browser
@@ -131,6 +143,10 @@ versions were outside that earlier review.
 
 ## Official references
 
+- [Web wallpaper overview](https://docs.wallpaperengine.io/en/web/overview.html)
+- [Creating a web wallpaper](https://docs.wallpaperengine.io/en/web/first/gettingstarted.html)
+- [Web wallpaper environment](https://docs.wallpaperengine.io/en/web/first/environment.html)
+- [Web wallpaper debugging](https://docs.wallpaperengine.io/en/web/debug/debug.html)
 - [Utilities](https://docs.wallpaperengine.io/en/web/api/utilities.html)
 - [Property listener API](https://docs.wallpaperengine.io/en/web/api/propertylistener.html)
 - [User properties](https://docs.wallpaperengine.io/en/web/customization/properties.html)

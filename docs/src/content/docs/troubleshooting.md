@@ -3,6 +3,9 @@ title: Troubleshooting
 description: Diagnose listener timing, build metadata, previews, Steam links, color parsing, CORS, and extractor lifecycle failures.
 ---
 
+For a problem that only happens on the desktop, [inspect the applied wallpaper](../getting-started/desktop/#inspect-the-applied-wallpaper)
+with Wallpaper Engine's Chromium developer tools.
+
 ## Controls report no listener
 
 **Symptom:** The simulator shows “No listener,” changes cannot be delivered, or a host startup value never reaches the application.

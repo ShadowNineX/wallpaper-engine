@@ -4,8 +4,9 @@
   "version": "2.0.1",
   "private": true,
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "prepare:demo": "bun run --cwd .. build && bun run --cwd ../demo build:docs",
+    "dev": "bun run prepare:demo && astro dev",
+    "build": "bun run prepare:demo && astro build",
     "preview": "astro preview",
     "typecheck": "astro check",
     "lint": "eslint .",
@@ -13,6 +14,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.3",
+    "@stackblitz/sdk": "^1.11.1",
     "astro": "^7.5.1"
   },
   "devDependencies": {

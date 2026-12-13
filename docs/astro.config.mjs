@@ -28,6 +28,7 @@ export default defineConfig({
       title: 'wallpaper-engine',
       description: 'Typed host APIs, Vite tooling, runtime helpers, and a development simulator for Wallpaper Engine web wallpapers.',
       favicon: '/favicon.svg',
+      components: { Hero: './src/components/HomeHero.astro' },
       customCss: ['./src/styles/theme.css'],
       social: [
         {
@@ -42,17 +43,20 @@ export default defineConfig({
       pagefind: true,
       sidebar: [
         {
-          label: 'Start Here',
+          label: 'Getting started',
           items: [
             { label: 'Overview', slug: '' },
             { label: 'Installation', slug: 'getting-started/installation' },
-            { label: 'Quick Start', slug: 'getting-started/quick-start' },
+            { label: 'Your first wallpaper', slug: 'getting-started/quick-start' },
+            { label: 'Devtools', slug: 'devtools/simulation' },
+            { label: 'Running on the desktop', slug: 'getting-started/desktop' },
           ],
         },
         {
           label: 'Examples',
           items: [
-            { label: 'Overview', slug: 'examples' },
+            { label: 'All examples', slug: 'examples' },
+            { label: 'Aether playground', slug: 'examples/aether' },
             { label: 'Audio-Reactive Wallpaper', slug: 'examples/audio-reactive' },
             { label: 'Now-Playing Card', slug: 'examples/now-playing' },
           ],
@@ -77,12 +81,6 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Development Simulator',
-          items: [
-            { label: 'Simulation', slug: 'devtools/simulation' },
-          ],
-        },
-        {
           label: 'Build & Publish',
           items: [
             { label: 'Project Metadata', slug: 'build/project-metadata' },
@@ -90,12 +88,7 @@ export default defineConfig({
             { label: 'Workshop Workflow', slug: 'build/workshop-workflow' },
           ],
         },
-        {
-          label: 'Troubleshooting',
-          items: [
-            { label: 'Troubleshooting', slug: 'troubleshooting' },
-          ],
-        },
+        { label: 'Troubleshooting', slug: 'troubleshooting' },
         {
           label: 'API Reference',
           items: [

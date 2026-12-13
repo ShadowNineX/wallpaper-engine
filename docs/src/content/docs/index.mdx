@@ -1,51 +1,40 @@
 ---
-title: wallpaper-engine
-description: Typed host contracts, Vite tooling, runtime helpers, and a development simulator for Wallpaper Engine web wallpapers.
+title: Web wallpapers with TypeScript
+description: Build Wallpaper Engine web wallpapers with TypeScript and Vite. Try Aether with live devtools, follow a guide or look up a host API.
 template: splash
-hero:
-  image:
-    html: '<img src="./favicon.svg" alt="wallpaper-engine logo" width="256" height="256" style="width: 100%; height: auto;">'
-  tagline: Turn a browser canvas into your desktop. Typed properties, audio, media, and a Vite simulator make room for the interesting part—your wallpaper.
-  actions:
-    - text: Build your first wallpaper
-      link: ./getting-started/quick-start/
-      icon: right-arrow
-    - text: Explore examples
-      link: ./examples/
-      variant: minimal
+hero: {}
 ---
 
-import ExampleGallery from '../../components/ExampleGallery.astro';
+import { Icon } from '@astrojs/starlight/components';
 
-## One schema. A shorter path to your desktop.
+<section class="we-topics not-content" aria-label="Guides and reference" data-pagefind-ignore>
+  <div>
+    <h2><Icon name="open-book" /> Get started</h2>
+    <a href="./getting-started/installation/">Install the package</a>
+    <a href="./examples/aether/">Explore Aether</a>
+    <a href="./devtools/simulation/">Use the devtools</a>
+    <a href="./build/workshop-workflow/">Build for Wallpaper Engine</a>
+  </div>
+  <div>
+    <h2><Icon name="setting" /> Add features</h2>
+    <a href="./guides/property-schemas/">User properties</a>
+    <a href="./examples/audio-reactive/">Audio visualization</a>
+    <a href="./examples/now-playing/">Now-playing card</a>
+    <a href="./guides/files-and-directories/">Files and directories</a>
+  </div>
+  <div>
+    <h2><Icon name="code-branch" /> Look up an API</h2>
+    <a href="./reference/javascript-bridge/">JavaScript bridge</a>
+    <a href="./reference/plugin/">Vite plugin</a>
+    <a href="./reference/helpers/">Runtime helpers</a>
+    <a href="./reference/web-api-coverage/">Host API coverage</a>
+  </div>
+</section>
 
-Define the controls once. Their types follow you into the wallpaper, and the
-Vite plugin handles the editor metadata around them.
-
-<ol class="we-doc-flow">
-  <li><strong>Define once</strong><p>Describe colors, sliders, files, and other controls in one typed property record.</p></li>
-  <li><strong>Preview in the browser</strong><p>Send properties, audio, and media to your wallpaper from the development simulator.</p></li>
-  <li><strong>Build for the host</strong><p>Vite emits your assets and <code>project.json</code>. Check the result in Wallpaper Engine.</p></li>
-</ol>
-
-## Start with something you can see
-
-Each example includes the page, the runtime code, and the Vite configuration.
-Pick a result, copy the files, and start changing things.
-
-<ExampleGallery />
-
-## Start building
-
-- [Install the package](./getting-started/installation/) and choose the entry points your wallpaper needs.
-- [Complete the typed quick start](./getting-started/quick-start/).
-- Build an audio visualization or media card from the [complete examples](./examples/).
-- Browse the [API reference](./reference/) for exact public signatures.
-- Study the [consumer demo source](https://github.com/ShadowNineX/wallpaper-engine/tree/main/demo/src).
-
-## Project links
-
-- [npm package](https://www.npmjs.com/package/wallpaper-engine)
-- [GitHub repository](https://github.com/ShadowNineX/wallpaper-engine)
-- [Issue tracker](https://github.com/ShadowNineX/wallpaper-engine/issues)
-- [MIT license](https://github.com/ShadowNineX/wallpaper-engine/blob/main/LICENSE)
+<nav class="we-resources not-content" aria-label="Project links" data-pagefind-ignore>
+  <a href="./examples/">All examples</a>
+  <a href="./troubleshooting/">Troubleshooting</a>
+  <a href="https://www.npmjs.com/package/wallpaper-engine">npm <Icon name="external" /></a>
+  <a href="https://github.com/ShadowNineX/wallpaper-engine/issues">Report an issue <Icon name="external" /></a>
+  <a href="https://docs.wallpaperengine.io/en/web/overview.html">Official web guide <Icon name="external" /></a>
+</nav>

@@ -27,15 +27,15 @@ window.wallpaperPropertyListener = {
       // A slider's value is inferred as number.
       document.documentElement.style.setProperty('--intensity', String(values.intensity.value));
     }
-    if (values.showTitle) {
+    if (values.showtitle) {
       // A boolean property's value is inferred as boolean.
-      document.body.classList.toggle('title-hidden', !values.showTitle.value);
+      document.body.classList.toggle('title-hidden', !values.showtitle.value);
     }
   },
 } satisfies WallpaperPropertyListenerOf<typeof properties>;
 ```
 
-Here `properties` contains `accent`, `intensity`, and `showTitle`. Unknown property keys and incorrect value types are
+Here `properties` contains `accent`, `intensity`, and `showtitle`. Unknown property keys and incorrect value types are
 compile-time errors. Group and divider markers are excluded from the inferred value keys. The native host may still include their layout metadata in the raw callback object.
 
 The inferred listener describes known editable keys for direct access; it does

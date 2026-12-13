@@ -80,7 +80,16 @@ function requestRandomImage(): void {
 
 The reply is asynchronous. Request after the directory property becomes non-empty and whenever the application wants another random file. An empty path means no file is currently available; handle it without constructing a URL.
 
+The [native host](https://docs.wallpaperengine.io/web/ai-reference.md) shuffles
+through the folder before repeating files. The simulator makes an independent
+random pick on each request, so it can return the same file twice in a row.
+
 ### `fetchall`: maintain a collection
+
+The [native listener](https://docs.wallpaperengine.io/en/web/api/propertylistener.html)
+can receive several batches of paths before the directory property arrives.
+The simulator sends the property first on selection. Keep the collection
+independent of the property callback and deduplicate by original path.
 
 ```ts
 const filesByProperty = new Map<string, Set<string>>();
@@ -116,7 +125,18 @@ In the simulator, changing a local file or directory selection also revokes obso
 
 ## Filtering
 
-`fileType` filters images or videos. The simulator applies extension-based filtering to locally selected files; Wallpaper Engine owns its editor filtering rules. Always tolerate an empty collection and files that become unavailable between selection and use.
+Set `fileType` explicitly. Wallpaper Engine defaults to images while the
+simulator can admit both media types when the filter is missing.
+
+| Selection | Native image extensions | Native video extensions |
+| --- | --- | --- |
+| File | `.jpg`, `.jpeg`, `.jfif`, `.png`, `.bmp`, `.gif`, `.svg`, `.webp` | `.webm`, `.ogg`, `.ogv` |
+| Directory | `.jpg`, `.jpeg`, `.png`, `.apng`, `.bmp`, `.gif`, `.svg`, `.webp` | `.webm`, `.ogv` |
+
+The simulator shares one list for both pickers. It includes `.pnga` and
+`.ogg` in directory mode and misses `.jfif` and `.apng`. Test files in the
+desktop host. A selectable file can still fail to decode. For video, prefer
+WebM with VP8, VP9 or AV1 and show a fallback if playback fails.
 
 For official host semantics, see Wallpaper Engine's [custom property documentation](https://docs.wallpaperengine.io/en/web/customization/properties.html).
 

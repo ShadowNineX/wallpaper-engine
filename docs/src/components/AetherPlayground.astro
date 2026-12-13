@@ -1,0 +1,237 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+// The Astro dev server serves public files by exact name.
+const url = `${base}/aether/index.html`;
+---
+
+<aether-playground class="not-content" data-pagefind-ignore>
+  <dialog open class="screen" aria-label="Aether playground">
+    <div class="stage">
+      <iframe src={url} title="Aether wallpaper with WE Devtools" loading="lazy"></iframe>
+      <div class="message" role="status" hidden>
+        <span>Loading Aether…</span>
+        <a href={url} target="_blank" rel="noopener" hidden>Open preview <Icon name="external" /></a>
+      </div>
+    </div>
+    <div class="actions">
+      <strong>Aether</strong>
+      <button type="button" data-expand aria-haspopup="dialog" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />
+        </svg>
+        Expand
+      </button>
+      <button type="button" data-motion aria-label="Pause wallpaper" title="Pause wallpaper" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path class="pause" d="M8 5v14m8-14v14" />
+          <path class="play" d="m6 4 13 8-13 8Z" />
+        </svg>
+      </button>
+      <a href={`${base}/playground/`} aria-label="Edit in StackBlitz">
+        <Icon name="pencil" size="1.1rem" /> <span><span class="prefix">Edit in </span>StackBlitz</span>
+      </a>
+      <button type="button" data-close aria-label="Close preview" title="Close preview">
+        <Icon name="close" size="1.45rem" />
+      </button>
+    </div>
+  </dialog>
+</aether-playground>
+
+<script>
+  class AetherPlayground extends HTMLElement {
+    private readonly dialog = this.querySelector('dialog')!;
+    private readonly close = this.querySelector<HTMLButtonElement>('[data-close]')!;
+    private readonly frame = this.querySelector('iframe')!;
+    private readonly message = this.querySelector<HTMLElement>('.message')!;
+    private readonly expand = this.querySelector<HTMLButtonElement>('[data-expand]')!;
+    private readonly motion = this.querySelector<HTMLButtonElement>('[data-motion]')!;
+    private readonly observer = new IntersectionObserver(([entry]) => {
+      this.visible = entry.isIntersecting;
+      this.updateMotion();
+    });
+    private visible = true;
+    private paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    connectedCallback() {
+      this.message.hidden = false;
+      this.expand.hidden = false;
+      this.expand.onclick = () => {
+        // Promote the existing inline dialog to the top layer without moving
+        // its iframe. Moving it would reload the wallpaper and reset devtools.
+        this.style.minHeight = `${this.offsetHeight}px`;
+        this.dialog.close();
+        this.dialog.showModal();
+        this.close.focus({ preventScroll: true });
+      };
+      this.close.onclick = () => this.dialog.close();
+      this.dialog.onclose = () => {
+        // close() queues its event. Ignore the one just before showModal().
+        if (this.dialog.open)
+          return;
+        this.dialog.open = true;
+        this.style.minHeight = '';
+        this.expand.focus({ preventScroll: true });
+      };
+      this.motion.onclick = () => {
+        this.paused = !this.paused;
+        this.updateMotion();
+      };
+      this.frame.onload = () => this.ready();
+      if (this.frame.contentDocument?.readyState === 'complete' && this.frame.contentDocument.URL !== 'about:blank')
+        this.ready();
+
+      this.observer.observe(this.frame);
+      document.addEventListener('visibilitychange', this.updateMotion);
+    }
+
+    disconnectedCallback() {
+      this.observer.disconnect();
+      document.removeEventListener('visibilitychange', this.updateMotion);
+    }
+
+    private ready() {
+      const doc = this.frame.contentDocument;
+      const loaded = !!doc?.querySelector('#app > *');
+      this.message.hidden = loaded;
+      this.motion.hidden = !loaded;
+      if (!loaded) {
+        this.message.querySelector('span')!.textContent = 'Aether could not start.';
+        this.message.querySelector('a')!.hidden = false;
+        return;
+      }
+      this.updateMotion();
+    }
+
+    private updateMotion = () => {
+      const label = this.paused ? 'Resume wallpaper' : 'Pause wallpaper';
+      this.motion.title = label;
+      this.motion.setAttribute('aria-label', label);
+      this.motion.toggleAttribute('data-paused', this.paused);
+      this.frame.contentDocument?.dispatchEvent(new CustomEvent('aether:pause', {
+        detail: this.paused || !this.visible || document.hidden,
+      }));
+    };
+  }
+
+  customElements.define('aether-playground', AetherPlayground);
+</script>
+
+<style>
+  aether-playground {
+    display: block;
+    min-width: 0;
+  }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    overflow: hidden;
+    container-type: inline-size;
+    border-radius: 1rem;
+    color: #e6efff;
+    background: #070b17;
+    box-shadow: 0 1rem 2.5rem -1.25rem rgb(0 10 30 / 45%);
+  }
+  .stage {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    min-height: 16rem;
+  }
+  iframe, .message {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .message {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #070b17;
+    font-size: 0.9rem;
+  }
+  .message a { color: #93c5fd; }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.65rem;
+    background: #101b30;
+    border-top: 1px solid #25344d;
+  }
+  .actions a { margin-inline-start: auto; }
+  a, button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0.5rem 0.8rem;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: inherit;
+    text-decoration: none;
+    font: inherit;
+    font-size: 0.88rem;
+    line-height: 1.25;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease-out;
+  }
+  a:hover, button:hover { background: #21304a; }
+  [data-expand] { background: #dbeafe; color: #0e2344; }
+  [data-expand]:hover { background: white; }
+  [data-motion], [data-close] { padding: 0; }
+  button > svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  [hidden], [data-paused] .pause, [data-motion]:not([data-paused]) .play,
+  .screen:not(:modal) :is(strong, [data-close]), .screen:modal [data-expand] { display: none; }
+  .screen:modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(94vw, 105rem);
+    height: 90dvh;
+  }
+  .screen::backdrop { background: rgb(2 7 15 / 78%); }
+  .screen:modal .stage {
+    flex: 1;
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+  .screen:modal .actions {
+    order: -1;
+    border-top: 0;
+    border-bottom: 1px solid #25344d;
+  }
+  .actions strong { margin-inline-start: 0.5rem; }
+  :global(html:has(aether-playground dialog:modal)) { overflow: hidden; }
+  @container (max-width: 25rem) {
+    .actions { padding: 0.4rem; gap: 0.15rem; }
+    a, button { padding-inline: 0.5rem; font-size: 0.82rem; gap: 0.3rem; }
+    .prefix { display: none; }
+  }
+  @container (max-width: 19rem) {
+    .actions a span { display: none; }
+  }
+</style>

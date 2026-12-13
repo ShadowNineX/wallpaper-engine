@@ -24,7 +24,7 @@ const props = defineProps<{
       :antialias="false"
       :depth="false"
       :stencil="false"
-      :dpr="[1, 1.5]"
+      :dpr="1"
       :clear-color="props.background"
       :fps-limit="
         props.paused

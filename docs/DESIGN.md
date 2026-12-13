@@ -9,7 +9,8 @@ brand.
 
 The visual thesis is a focused browser workshop: cool blue controls and previews
 sit on quiet ink surfaces, while prose stays calm, spacious, and easy to scan.
-The property playground is the single authored interactive moment.
+The Aether playground is the main interaction. The wallpaper runs inline as
+soon as the preview appears. Keep the editor opt-in.
 
 ## Tokens
 
@@ -41,16 +42,17 @@ The property playground is the single authored interactive moment.
 
 ## Components
 
-### `PropertyPlayground`
+### `HomeHero` and `AetherPlayground`
 
-- Uses the quick-start defaults: accent `#60a5fa`, intensity `0.5`, and title
-  visible.
-- Standard color, range, checkbox, and reset controls update a real miniature
-  wallpaper DOM.
-- The default preview remains coherent without JavaScript. JavaScript only binds
-  local input and reset listeners; it creates no globals, timers, or host claims.
-- Preview ink adapts to the selected accent; the intensity control still
-  deliberately fades the title, including fully hiding it at zero.
+- Keep the quick start and API reference beside the wallpaper. Group the links
+  below by reader task. Stack the hero in reading order on narrow screens.
+- The homepage, quick start and Aether example share one preview component.
+  Expand the same frame in a modal so the wallpaper and devtools keep state.
+- Pause the wallpaper when the preview leaves the viewport or the page is hidden.
+  Start paused for reduced motion and keep manual pause available in the toolbar.
+- Editing is opt-in. The dedicated StackBlitz page has its own isolation scope
+  under `playground/`. Keep its worker and third-party requests off reading pages.
+  Keep the original preview and new-tab fallback accessible from the editor.
 
 ### `ExampleGallery`
 
@@ -58,8 +60,7 @@ The property playground is the single authored interactive moment.
   and now-playing media.
 - Routes are derived from `import.meta.env.BASE_URL` for local and GitHub Pages
   builds.
-- Recipe headings are H3 beneath the home section and H2 directly beneath the
-  Examples page title, with the same visual styling.
+- Recipe headings are H2 directly beneath the Examples page title.
 - Visuals represent states and behavior already described by the examples. They
   are not screenshots or claims of a live host connection.
 
@@ -82,15 +83,14 @@ The property playground is the single authored interactive moment.
   and sidebar rows have at least `44px` tap targets. Keep the native drawer's
   preferences visible at its bottom, with safe-area padding and space for the
   last navigation item to scroll above them.
-- The mobile home mark is centered and capped at `9rem`; headings and both
-  starting links take priority over decorative logo size.
+- On mobile, keep both starting links and preview actions easy to reach.
 - Heading rhythm belongs to Starlight's generated `.sl-heading-wrapper` elements.
   Authored heading and table overrides live in `starlight.components` so native
   Markdown rules cannot silently replace them later in `starlight.content`.
   On small phones, source tabs inside numbered steps reclaim the step gutter;
   their labels and code retain native horizontal scrolling.
-- Gallery card internals and playground controls use named container queries,
-  including when the reading column is narrower than the browser viewport.
+- Let gallery cards and playground controls fit the reading column, including
+  when the table of contents and sidebar are both visible.
 
 ## Guardrails
 
@@ -102,4 +102,4 @@ The property playground is the single authored interactive moment.
 - Use one purposeful interaction rather than decorative animation throughout.
 - Avoid gradient text, decorative grids, fake terminals, generic icon-card grids,
   and invented runtime or hardware claims.
-- No external fonts, new UI dependencies, or raster assets are required.
+- Use local system fonts and keep the external editor SDK on its own route.

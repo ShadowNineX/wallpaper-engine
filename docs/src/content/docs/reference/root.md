@@ -19,7 +19,7 @@ import 'wallpaper-engine';
 | Type | Shape and purpose |
 | --- | --- |
 | `WallpaperFileType` | `'image' \| 'video'`; editor filter for file/directory properties |
-| `WallpaperLocalization` | `Record<string, Record<string, string>>`; language code → `ui_` token → text |
+| `WallpaperLocalization` | `Record<string, Record<string, string>>` maps each language code to author tokens such as `user_accent` and their labels |
 | `WallpaperColorProperty` | Base fields + `type: 'color'`, `value: string` in normalized `"R G B"` form |
 | `WallpaperSliderProperty` | Base fields + `type: 'slider'`, numeric `value`, `min`, `max`, optional `fraction`, `precision`, `step` |
 | `WallpaperBoolProperty` | Base fields + `type: 'bool'`, `value: boolean` |
@@ -112,7 +112,10 @@ See [Media](../../guides/media/) for registration and state flow.
 
 ### `CueDeviceInfo`
 
-Fields: numeric `type`, `physicalLayout`, `logicalLayout`, `ledCount`, `capsMask`, plus string `model`.
+The package declares numeric `type`, `physicalLayout`, `logicalLayout`,
+`ledCount` and `capsMask`, plus a string `model`. The current host documents
+string device names for `type`. See [known differences](../web-api-coverage/#known-differences)
+before branching on this field.
 
 ### `CueLedPosition`
 

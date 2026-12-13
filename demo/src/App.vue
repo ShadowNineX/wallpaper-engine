@@ -117,8 +117,10 @@ let mediaIdentity: string | undefined;
 
 const showDebugInfo = import.meta.env.DEV;
 const now = ref(new Date());
-const paused = ref(false);
-const fpsLimit = ref(60);
+const hostPaused = ref(false);
+const previewPaused = ref(false);
+const paused = computed(() => hostPaused.value || previewPaused.value);
+const fpsLimit = ref(30);
 const measuredFps = ref(0);
 const lastFrameDelta = ref(0);
 const audioRmsVolume = ref(0);
@@ -382,9 +384,9 @@ function resizeCanvas(): void {
   const element = canvas.value;
   if (!element) return;
   const rect = element.getBoundingClientRect();
-  const ratio = Math.min(devicePixelRatio || 1, 2);
-  element.width = Math.max(1, Math.round(rect.width * ratio));
-  element.height = Math.max(1, Math.round(rect.height * ratio));
+  // Wallpaper Engine's High Performance setting already scales the viewport.
+  element.width = Math.max(1, Math.round(rect.width));
+  element.height = Math.max(1, Math.round(rect.height));
 }
 
 function getUiScale(width: number, height: number): number {
@@ -765,10 +767,7 @@ function drawScene(time: number, deltaSeconds: number): void {
   if (!element) return;
   const context = element.getContext("2d");
   if (!context) return;
-  const ratio = Math.min(devicePixelRatio || 1, 2);
-  const width = element.width / ratio;
-  const height = element.height / ratio;
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const { width, height } = element;
   context.clearRect(0, 0, width, height);
 
   smoothAudioFrame();
@@ -876,8 +875,16 @@ function handleVisibilityChange(): void {
   if (document.visibilityState === "visible") resumeWallpaper();
 }
 
-function setWallpaperPaused(value: boolean): void {
-  paused.value = value;
+// Scrolling the docs back into view must respect a pause set in WE Devtools.
+if (import.meta.env.MODE === "playground") {
+  const onPreviewPause = (event: Event) => {
+    previewPaused.value = (event as CustomEvent<boolean>).detail;
+  };
+  document.addEventListener("aether:pause", onPreviewPause);
+  onBeforeUnmount(() => document.removeEventListener("aether:pause", onPreviewPause));
+}
+
+watch(paused, (value) => {
   if (value) {
     clearPrismSparks(true);
     stopAnimation();
@@ -886,7 +893,7 @@ function setWallpaperPaused(value: boolean): void {
     return;
   }
   resumeWallpaper();
-}
+}, { flush: "sync" });
 
 function applyColorAndMotionProperties(values: PropertyUpdate): void {
   if (values.backgroundcolor) {
@@ -1008,7 +1015,9 @@ globalThis.wallpaperPropertyListener = {
     animationLoop.setLimit(fpsLimit.value);
     resetFpsMeasurement();
   },
-  setPaused: setWallpaperPaused,
+  setPaused(value) {
+    hostPaused.value = value;
+  },
   userDirectoryFilesAddedOrChanged: updateDirectoryFiles,
   userDirectoryFilesRemoved: removeDirectoryFiles,
 } satisfies WallpaperPropertyListenerOf<typeof properties>;
@@ -1110,8 +1119,10 @@ onMounted(() => {
   window.addEventListener("focus", resumeWallpaper);
   window.addEventListener("pageshow", resumeWallpaper);
   document.addEventListener("visibilitychange", handleVisibilityChange);
-  startClock();
-  startAnimation();
+  if (!paused.value) {
+    startClock();
+    startAnimation();
+  }
 });
 
 onBeforeUnmount(() => {

@@ -1,6 +1,6 @@
 ---
 title: Property Schemas
-description: Define every Wallpaper Engine property kind, normalization rule, localization token, and editor ordering constraint.
+description: Define typed Wallpaper Engine controls, order them, translate their labels and understand native layout limits.
 ---
 
 Import property builders from `wallpaper-engine/plugin` and keep the resulting record shared between `vite.config.ts` and the wallpaper runtime.
@@ -21,13 +21,24 @@ import {
 
 Each builder injects the `type` discriminant. Except for the documented color, slider, and group normalization, it passes the remaining options through unchanged.
 
+## Choose stable keys
+
+Use lowercase letters, digits and underscores. Keep keys stable after release
+because users' saved settings and presets depend on them. The plugin accepts
+arbitrary keys, including names [reserved by Wallpaper Engine](https://docs.wallpaperengine.io/web/ai-reference.md).
+
+Use `musicvolume` for a volume control. The host can remove `volume`, `rate`,
+`alignment`, `alignmentposition`, `alignmentx`, `alignmenty`, `alignmentz` and
+`cameraparallax`. Leave `schemecolor`, `audioprocessing`, `alignmentfliph` and
+the `wec_` and `wcc_` prefixes to the host.
+
 ## Common fields
 
 Every property accepts these editor-facing fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `text` | `string` | Display label or `ui_` localization token; optional for dividers, required for other kinds |
+| `text` | `string` | Display label or `user_` localization token. Optional for dividers. |
 | `icon` | `string` | Optional Font Awesome CSS class or class list for the native property label, such as `fa-palette` |
 | `value` | Kind-specific | Required for value properties; `groupProperty()` injects `''`; dividers have no value |
 | `order` | `number` | Optional sort order in the property panel |
@@ -152,7 +163,16 @@ const properties = {
 };
 ```
 
-A group is a collapsible layout marker. Every following property belongs to it until the next group marker. The builder injects `type: 'group'` and `value: ''`; group keys are omitted from `WallpaperPropertyListenerOf` callback parameters. Native callbacks may include the group descriptor with its empty placeholder value.
+A group is a collapsible layout marker. The next group starts a new section.
+The builder injects `type: 'group'` and `value: ''`. Inferred editable values
+omit groups, though native callbacks can include the empty descriptor.
+
+The [native editor](https://docs.wallpaperengine.io/en/web/customization/properties.html)
+also supports explicit group ends (`groupend`), headings (`title`), descriptions
+and notices (`text`), images (`image`) and styled dividers. These options have
+no typed builders in this release. Use `textInputProperty` for an editable
+string. Check Markdown labels and links in the native editor. Rebuilding
+replaces editor-only layout changes in `general.properties`.
 
 ## Dividers
 
@@ -164,7 +184,7 @@ const properties = {
   accent: colorProperty({ text: 'Accent', value: '#5b86ed' }),
   separator: dividerProperty(),
   advanced: boolProperty({ text: 'Advanced options', value: false }),
-  advancedSeparator: dividerProperty({
+  advancedseparator: dividerProperty({
     text: 'Advanced settings',
     condition: 'advanced.value',
   }),
@@ -192,20 +212,27 @@ to `divider` and sets `order`, without initializing a label or value.
 
 ## Localization
 
-Use `ui_` tokens in property `text` and combo `label` values, then define translations under `general.localization`:
+Use `user_` tokens in your property labels and combo options. Include an
+`en-us` translation as the fallback. The host reserves `ui_` for its own labels.
 
 ```ts
 wallpaperEnginePlugin({
   title: 'Localized wallpaper',
-  properties,
+  properties: {
+    accent: colorProperty({ text: 'user_accent', value: '#60a5fa' }),
+  },
   localization: {
-    'en-us': { ui_accent: 'Accent color' },
-    'de-de': { ui_accent: 'Akzentfarbe' },
+    'en-us': { user_accent: 'Accent color' },
+    'de-de': { user_accent: 'Akzentfarbe' },
   },
 });
 ```
 
-The outer key is a Wallpaper Engine language identifier; the inner map resolves `ui_` tokens to display strings. Consult Wallpaper Engine's [property documentation](https://docs.wallpaperengine.io/en/web/customization/properties.html) for host-owned expression and localization behavior.
+The plugin writes these maps to `general.localization`. The current simulator
+only translates legacy `ui_` labels and may display `user_` tokens literally.
+Verify [label translations](https://docs.wallpaperengine.io/en/web/customization/localization.html)
+in Wallpaper Engine. For text drawn inside the wallpaper, handle
+`applyGeneralProperties({ language })` yourself.
 
 ## Source
 

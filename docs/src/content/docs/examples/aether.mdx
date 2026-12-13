@@ -1,0 +1,48 @@
+---
+title: Aether playground
+description: Run a Vue and Three.js wallpaper with the bundled devtools or edit the demo in a StackBlitz WebContainer.
+tableOfContents: false
+---
+
+import AetherPlayground from '../../../components/AetherPlayground.astro';
+
+Aether runs right here. Open **WE Devtools** inside the wallpaper to send
+simulated events. **Expand** opens a larger preview over the page. Press
+**Escape** to return to the inline view with your changes intact.
+Your desktop settings stay untouched.
+
+<AetherPlayground />
+
+## Try the controls
+
+- **Properties** — Expand **Interface** and turn off **Show clock**. The clock disappears along with its format controls.
+- **Audio** — Select **Bass pulse** to drive the scene with a simulated beat. Switch to **Silence** to watch the movement settle.
+- **Media** — Enter a track title, enable **Media integration**, then switch between **Playing** and **Paused**. Use **Send metadata** after editing an active track.
+
+## Edit the wallpaper
+
+**Edit in StackBlitz** opens a Node.js [WebContainer](https://webcontainers.io/)
+with the demo's public source files. It installs the published package from npm
+and starts Vite. Change the default accent in `src/wallpaper.ts`, then open
+`src/App.vue` to see how Aether handles the update.
+
+The editor needs a connection to StackBlitz. Save a fork before leaving the
+editor. **Run preview** opens the original demo with its bundled devtools.
+If [browser isolation](https://developer.stackblitz.com/platform/webcontainers/browser-support)
+blocks the embedded editor, try **Open in new tab**.
+
+## Run locally
+
+From the [repository](https://github.com/ShadowNineX/wallpaper-engine) root,
+install the workspace dependencies and build the plugin before starting Vite.
+
+```bash
+bun install
+bun run build
+bun run dev:demo --mode portable
+```
+
+The [demo source](https://github.com/ShadowNineX/wallpaper-engine/tree/main/demo/src)
+uses the same [property builders](../../guides/property-schemas/) and
+[host listeners](../../guides/host-listeners/) as a wallpaper running in Wallpaper Engine.
+Use the [Workshop workflow](../../build/workshop-workflow/) for a native test.

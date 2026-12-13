@@ -21,6 +21,7 @@ import { defineConfig } from 'vite';
 import { wallpaperEnginePlugin } from 'wallpaper-engine/plugin';
 
 export default defineConfig({
+  base: './',
   plugins: [wallpaperEnginePlugin({ title: 'Now Playing' })],
 });
 ```

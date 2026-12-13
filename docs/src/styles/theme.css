@@ -295,64 +295,55 @@ body {
     background: var(--sl-color-hairline-light);
   }
 
-  .sl-markdown-content > :is(ul, ol):not(.sl-steps, .we-doc-flow) > li + li {
+  .sl-markdown-content > :is(ul, ol):not(.sl-steps) > li + li {
     margin-top: 0.5rem;
   }
+}
 
-  .sl-markdown-content > ol.we-doc-flow {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: none;
-    margin: 2rem 0 3.25rem;
-    padding: 1.1rem 0;
-    border-block: 1px solid var(--sl-color-hairline-light);
-    counter-reset: doc-flow;
-    list-style: none;
-  }
+.we-topics {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  padding-block: clamp(2rem, 4vw, 3.25rem);
+}
 
-  .we-doc-flow li {
-    position: relative;
-    display: grid;
-    grid-template-columns: 2rem 1fr;
-    gap: 0.75rem;
-    align-content: start;
-    margin: 0;
-    padding: 0.7rem 1.1rem;
-    counter-increment: doc-flow;
-  }
+.we-topics h2 {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  font-size: 1.28rem;
+  letter-spacing: -0.02em;
+  color: var(--sl-color-white);
+  margin-block-end: 0.85rem;
+}
 
-  .we-doc-flow li + li {
-    border-inline-start: 1px solid var(--sl-color-hairline-light);
-  }
+.we-topics svg { color: var(--sl-color-accent); }
 
-  .we-doc-flow li::before {
-    display: grid;
-    width: 2rem;
-    height: 2rem;
-    place-items: center;
-    border-radius: 0.65rem;
-    background: var(--sl-color-accent-low);
-    color: var(--sl-color-accent-high);
-    content: counter(doc-flow);
-    font-size: 0.78rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
+.we-topics a,
+.we-resources a {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  min-height: 2.65rem;
+  color: var(--sl-color-gray-2);
+  text-decoration: none;
+  text-underline-offset: 0.25em;
+}
 
-  .we-doc-flow strong {
-    display: block;
-    color: var(--sl-color-white);
-    font-size: 0.94rem;
-    line-height: 1.25;
-  }
+.we-topics a:hover,
+.we-resources a:hover {
+  color: var(--sl-color-accent);
+  text-decoration: underline;
+}
 
-  .we-doc-flow li > p {
-    grid-column: 2;
-    margin: -0.45rem 0 0;
-    color: var(--sl-color-gray-3);
-    font-size: 0.78rem;
-    line-height: 1.45;
-  }
+.we-resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6rem;
+  border-top: 1px solid var(--sl-color-hairline-light);
+  padding-block-start: 1rem;
+  font-size: 0.9rem;
 }
 
 @layer starlight.components {
@@ -391,36 +382,6 @@ body {
   .sl-markdown-content tr:nth-child(even) td:not(:where(.not-content *)) {
     background: color-mix(in srgb, var(--sl-color-bg-nav) 70%, transparent);
   }
-
-  [data-page-title] {
-    max-width: 12ch;
-    font-weight: 780;
-    letter-spacing: -0.035em;
-    text-wrap: balance;
-  }
-
-  .hero {
-    gap: clamp(2rem, 5vw, 5rem);
-  }
-
-  .hero > .hero-html {
-    width: min(62%, 18rem);
-  }
-
-  .hero > .hero-html img {
-    filter: drop-shadow(0 1.2rem 1.6rem rgb(2 8 23 / 28%));
-  }
-
-  .hero .tagline {
-    max-width: 44ch;
-    line-height: 1.6;
-  }
-
-  .hero .actions a {
-    min-height: 2.9rem;
-    border-radius: 0.75rem;
-    font-weight: 700;
-  }
 }
 
 @media (max-width: 49.99rem) {
@@ -437,9 +398,24 @@ body {
       justify-content: center;
     }
 
-    starlight-menu-button button {
+    nav.sidebar .sl-menu-button {
+      padding: 0;
       align-items: center;
       justify-content: center;
+      border-radius: 0.7rem;
+      background: var(--sl-color-bg-inline-code);
+      color: var(--sl-color-white);
+      box-shadow: none;
+    }
+
+    nav.sidebar .sl-menu-button:has(~ :popover-open) {
+      background: var(--sl-color-accent-low);
+      color: var(--sl-color-accent-high);
+    }
+
+    .we-topics a,
+    .we-resources a {
+      min-height: 2.75rem;
     }
 
     main > .content-panel:first-of-type {
@@ -489,34 +465,6 @@ body {
       min-height: 2.75rem;
     }
   }
-
-  @layer starlight.components {
-    .hero {
-      gap: 1.25rem;
-    }
-
-    .hero > .hero-html {
-      width: clamp(7.5rem, 36vw, 9rem);
-      justify-self: center;
-      margin-inline: auto;
-    }
-
-    .hero [data-page-title] {
-      max-width: 100%;
-      font-size: clamp(2rem, 9vw, 2.6rem);
-    }
-  }
-
-  @layer starlight.content {
-    .sl-markdown-content > ol.we-doc-flow {
-      grid-template-columns: 1fr;
-    }
-
-    .we-doc-flow li + li {
-      border-block-start: 1px solid var(--sl-color-hairline-light);
-      border-inline-start: 0;
-    }
-  }
 }
 
 @media (max-width: 30rem) {
@@ -562,7 +510,7 @@ body {
     --sl-color-text: #243247;
   }
 
-  .property-playground,
+  aether-playground,
   .example-gallery {
     break-inside: avoid;
   }

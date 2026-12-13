@@ -85,6 +85,11 @@ A practical loop:
 5. Build again; preserved unknown fields and preview survive unless a higher-precedence source replaces them.
 6. Publish through Wallpaper Engine after reviewing the generated project.
 
+Choose a single supported genre and review the content rating in the editor.
+Keep the Workshop ID, URL and version with their original project. When you
+start a different wallpaper, give it fresh metadata. See Wallpaper Engine's
+[publishing guide](https://docs.wallpaperengine.io/en/scene/first/publishing.html).
+
 :::note[Shallow top-level preservation]
 The plugin does not generally merge `general`; it regenerates that object. Configure the special browser color with `schemeColor`. When that option and a same-key source property are absent, a valid editor-managed `general.properties.schemecolor` is carried into regenerated properties. Other editor changes under `general` must move into supported plugin options or they will be replaced on the next build.
 :::

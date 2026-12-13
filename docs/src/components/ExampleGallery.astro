@@ -1,10 +1,4 @@
 ---
-interface Props {
-  headingLevel?: 2 | 3;
-}
-
-const { headingLevel = 3 } = Astro.props;
-const Heading = headingLevel === 2 ? 'h2' : 'h3';
 const base = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
@@ -25,7 +19,7 @@ const hrefFor = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
         <span class="typed-value">0.50</span>
       </div>
       <div class="recipe-copy">
-        <Heading>Typed properties</Heading>
+        <h2>Typed properties</h2>
         <p>Change an accent, intensity, and title visibility from one shared schema.</p>
         <span class="recipe-link">
           Build the first wallpaper
@@ -47,7 +41,7 @@ const hrefFor = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
         <span>Listening for a steady beat</span>
       </div>
       <div class="recipe-copy">
-        <Heading>Audio-reactive glow</Heading>
+        <h2>Audio-reactive glow</h2>
         <p>Turn spectrum frames into level, peak, and tempo estimates.</p>
         <span class="recipe-link">
           Follow the audio recipe
@@ -72,7 +66,7 @@ const hrefFor = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
         </div>
       </div>
       <div class="recipe-copy">
-        <Heading>Now-playing card</Heading>
+        <h2>Now-playing card</h2>
         <p>Handle status, metadata, artwork, and playback as independent events.</p>
         <span class="recipe-link">
           Build the media card
@@ -353,7 +347,7 @@ const hrefFor = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
     padding: clamp(1.25rem, 3vw, 1.8rem);
   }
 
-  .recipe-copy :is(h2, h3) {
+  .recipe-copy h2 {
     margin: 0;
     color: var(--sl-color-white);
     font-size: 1.3rem;

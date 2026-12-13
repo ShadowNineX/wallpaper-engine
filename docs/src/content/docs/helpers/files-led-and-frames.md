@@ -88,6 +88,7 @@ const loop = createFpsLimiter((dt) => {
   updateSimulation(dt);
   renderFrame();
 });
+loop.setLimit(30); // Initial cap until the host supplies its FPS setting.
 
 window.wallpaperPropertyListener = {
   applyGeneralProperties(properties) {
