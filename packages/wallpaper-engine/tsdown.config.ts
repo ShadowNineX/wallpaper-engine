@@ -17,9 +17,10 @@ const esmOutput = {
 };
 
 export default defineConfig([
-  // Keep ESM module boundaries so a helper import can drop unrelated libraries.
+  // Emit the shared declarations once. Separate ESM builds can overwrite
+  // dist/types with the smaller subset reachable from the plugin.
   {
-    entry: ['src/index.ts', 'src/helpers.ts'],
+    entry: ['src/index.ts', 'src/helpers.ts', 'src/plugin/index.ts'],
     format: ['esm'],
     unbundle: true,
     root: 'src',
@@ -30,36 +31,6 @@ export default defineConfig([
     sourcemap: true,
     deps: {
       alwaysBundle: ['colorjs.io', 'fast-average-color'],
-      onlyBundle: false,
-    },
-  },
-  // CommonJS consumers retain a self-contained bundle.
-  {
-    entry: ['src/index.ts', 'src/helpers.ts'],
-    format: ['cjs'],
-    fixedExtension: false,
-    dts: true,
-    clean: false,
-    sourcemap: true,
-    deps: {
-      alwaysBundle: ['colorjs.io', 'fast-average-color'],
-      onlyBundle: false,
-    },
-  },
-  // The Vite plugin is ESM-only — it uses `import.meta.url` to locate the
-  // bundled devtools client. Modern Vite loads plugins as ESM regardless.
-  {
-    entry: { 'plugin/index': 'src/plugin/index.ts' },
-    format: ['esm'],
-    unbundle: true,
-    root: 'src',
-    outputOptions: esmOutput,
-    fixedExtension: false,
-    dts: true,
-    clean: false,
-    sourcemap: true,
-    deps: {
-      alwaysBundle: ['colorjs.io'],
       onlyBundle: false,
     },
     hooks: {
@@ -75,6 +46,19 @@ export default defineConfig([
         await mkdir('dist/plugin/devtools', { recursive: true });
         await cp(DEVTOOLS_CLIENT, 'dist/plugin/devtools/client.js');
       },
+    },
+  },
+  // CommonJS consumers retain a self-contained bundle. The Vite plugin is ESM-only.
+  {
+    entry: ['src/index.ts', 'src/helpers.ts'],
+    format: ['cjs'],
+    fixedExtension: false,
+    dts: true,
+    clean: false,
+    sourcemap: true,
+    deps: {
+      alwaysBundle: ['colorjs.io', 'fast-average-color'],
+      onlyBundle: false,
     },
   },
 ]);

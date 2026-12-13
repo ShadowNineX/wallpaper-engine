@@ -202,7 +202,10 @@ describe('published package consumers', () => {
           }
         `);
       }
-      execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '--strict', '--noEmit', '--module', 'nodenext', '--moduleResolution', 'nodenext', '--target', 'es2022', '--lib', 'es2022,dom', 'consumer.mts', 'consumer.cts'], { cwd: packageRoot });
+      execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '--strict', '--noEmit', '--module', 'nodenext', '--moduleResolution', 'nodenext', '--target', 'es2022', '--lib', 'es2022,dom', 'consumer.mts', 'consumer.cts'], {
+        cwd: packageRoot,
+        stdio: 'inherit',
+      });
       const result = execFileSync(process.execPath, ['--input-type=module', '--eval', `
         import { createRequire } from 'node:module';
         import { DefaultWEProps, colorToWallpaperColor, createAverageColorExtractor, toFileUrl } from 'wallpaper-engine/helpers';

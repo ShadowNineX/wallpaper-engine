@@ -9,6 +9,10 @@ migration); tags are used where they exist.
 
 ## [Unreleased]
 
+### Fixed
+
+- The package build now generates shared TypeScript declarations once. Concurrent ESM builds could replace the public listener types with the subset used by the Vite plugin.
+
 ## [2.0.0] - 2026-12-13
 
 ### Added
