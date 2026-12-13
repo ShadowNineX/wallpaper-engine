@@ -89,6 +89,32 @@ async function loadPropertyRow() {
 }
 
 describe('propertyRow', () => {
+  it('explains which video formats an empty directory needs and clears the warning on refresh', async () => {
+    const { PropertyRow } = await loadPropertyRow();
+    const wrapper = mount(PropertyRow, {
+      props: { propKey: 'gallery', def: { ...definitions.gallery, fileType: 'video' } },
+    });
+    const selection = { id: 'clips', path: 'Clips', files: [] };
+    pickDevDirectoryMock.mockResolvedValueOnce(selection).mockResolvedValueOnce({
+      ...selection,
+      files: [{ id: '1', name: 'clip.webm', relativePath: 'clip.webm', path: 'Clips/clip.webm', url: 'blob:clip', size: 15, mtimeMs: 1 }],
+    });
+    const browse = wrapper.get('[data-browse-path]');
+    const status = wrapper.get('[role="status"]');
+    expect(status.text()).toContain('.webm');
+    expect(status.text()).not.toContain('.png');
+    await browse.trigger('click');
+    await flushPromises();
+    expect(status.text()).toContain('No matching files');
+    await browse.trigger('click');
+    await flushPromises();
+    expect(pickDevDirectoryMock).toHaveBeenLastCalledWith('video', 'clips');
+    expect(status.text()).toContain('1 file available');
+    await wrapper.get('[data-clear-path]').trigger('click');
+    expect(status.text()).toContain('Choose a folder');
+    wrapper.unmount();
+  });
+
   it('renders an unlabeled divider without an editable control', async () => {
     const { PropertyRow } = await loadPropertyRow();
     const wrapper = mount(PropertyRow, { props: { propKey: 'separator', def: { type: 'divider' } } });

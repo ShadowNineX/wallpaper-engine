@@ -187,6 +187,9 @@ describe('devtools runtime bridge', () => {
       await edit('wec_e', true);
       const expected = 'contrast(0.5) brightness(1.5) saturate(0) hue-rotate(180deg)';
       expect(getComputedStyle(body).filter).toBe(expected);
+      await edit('alignmentfliph', false);
+      expect(getComputedStyle(body).getPropertyValue('scale')).not.toBe('-1 1');
+      expect(getComputedStyle(body).filter).toBe(expected);
       await edit('wec_e', false);
       expect(getComputedStyle(body).filter).not.toContain('contrast');
       await edit('wec_e', true);
@@ -531,6 +534,56 @@ describe('devtools runtime bridge', () => {
     expect(pane.style.display).toBe('flex');
     launcher.click();
     expect(pane.style.display).toBe('none');
+  });
+
+  it('resizes a floating pane from its corner, ignores other pointers and restores the bounded geometry', async () => {
+    vi.stubGlobal('innerWidth', 1000);
+    vi.stubGlobal('innerHeight', 800);
+    const key = `we-devtools:${window.location.pathname}`;
+    sessionStorage.setItem(`${key}:placement`, 'floating');
+    sessionStorage.setItem(`${key}:open`, 'open');
+    sessionStorage.setItem(`${key}:width`, '510');
+    sessionStorage.setItem(`${key}:height`, '370');
+    sessionStorage.setItem(`${key}:floating`, JSON.stringify({ left: 230, top: 100 }));
+    const { dispose } = await start();
+    const pane = dockFrame().parentElement!;
+    const handle = pane.querySelector<HTMLButtonElement>('.resize')!;
+    vi.spyOn(pane, 'getBoundingClientRect').mockReturnValue(new DOMRect(230, 100, 510, 370));
+    const down = (pointerId: number, button = 0) => handle.dispatchEvent(
+      new PointerEvent('pointerdown', { pointerId, button, clientX: 735, clientY: 465 }),
+    );
+    const move = (pointerId: number, clientX: number, clientY: number) => window.dispatchEvent(
+      new PointerEvent('pointermove', { pointerId, clientX, clientY }),
+    );
+
+    down(1, 2);
+    move(1, 100, 100);
+    expect([pane.style.width, pane.style.height]).toEqual(['510px', '370px']);
+    down(2);
+    down(3);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 3 }));
+    move(2, 0, 0);
+    expect([pane.style.width, pane.style.height]).toEqual(['320px', '240px']);
+    move(2, 1200, 980);
+    expect([pane.style.width, pane.style.height]).toEqual(['770px', '700px']);
+    move(2, 785, 485);
+    handle.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 2 }));
+    move(2, 0, 0);
+    expect([pane.style.width, pane.style.height]).toEqual(['560px', '390px']);
+    dispose();
+    await start();
+    const restored = dockFrame().parentElement!.style;
+    expect([restored.left, restored.top, restored.width, restored.height]).toEqual(['230px', '100px', '560px', '390px']);
+  });
+
+  it('fits a floating panel to the right when its saved position is missing', async () => {
+    vi.stubGlobal('innerWidth', 970);
+    const key = `we-devtools:${window.location.pathname}`;
+    sessionStorage.setItem(`${key}:placement`, 'floating');
+    sessionStorage.setItem(`${key}:width`, 'invalid');
+    await start();
+    const pane = dockFrame().parentElement!.style;
+    expect([pane.left, pane.top, pane.width]).toEqual(['530px', '0px', '440px']);
   });
 
   it('keeps the resized right width and uses one fixed drag origin even with repeated frames', async () => {

@@ -108,6 +108,24 @@ describe('devtools app shell', () => {
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 
+  it('ends a canceled drag at the last known displacement even if the cancellation has zero coordinates', async () => {
+    const { default: App } = await import('../src/App.vue');
+    const wrapper = mount(App, { props: { embedded: true } });
+    await wrapper.get('.we-command-bar').trigger('pointerdown', {
+      button: 0,
+      pointerId: 7,
+      screenX: 980,
+      screenY: 530,
+      clientX: 140,
+      clientY: 20,
+    });
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, screenX: 960, screenY: 571 }));
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }));
+    expect(wrapper.emitted('drag')).toEqual([['start', 140, 20], ['move', -20, 41], ['end', -20, 41]]);
+    wrapper.unmount();
+  });
+
   it('emits pointer and keyboard drag phases only from an active embedded header', async () => {
     const { default: App } = await import('../src/App.vue');
     const wrapper = mount(App, { props: { embedded: true, connected: true } });
@@ -175,6 +193,32 @@ describe('devtools app shell', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Runtime performance');
     expect(findTab(wrapper, 'Performance').attributes('aria-selected')).toBe('true');
+  });
+
+  it('keeps audio status and recording switches in sync without losing the selected signal', async () => {
+    const [{ default: App }, { audioState }, { useDevtoolsStore }] = await Promise.all([
+      import('../src/App.vue'),
+      import('../src/audio'),
+      import('../src/store'),
+    ]);
+    const wrapper = mount(App);
+    const store = useDevtoolsStore();
+    store.listenerCounts.audio = 1;
+    audioState.mode = 'track';
+    await wrapper.get('#audioprocessing').trigger('click');
+    const audio = findTab(wrapper, 'Audio');
+    expect(audio.text()).toContain('Recording off');
+    await audio.trigger('mousedown', { button: 0, ctrlKey: false });
+    await flushPromises();
+    expect(wrapper.get('#audioprocessing').attributes('aria-checked')).toBe('false');
+    expect(wrapper.get('#we-audio-spectrum-status').text()).toContain('Enable audio recording');
+    await wrapper.get('#audioprocessing').trigger('click');
+    expect(audio.text()).toContain('Track loop');
+    expect(wrapper.get('#we-audio-spectrum-status').text()).toContain('Streaming Track loop');
+    await findTab(wrapper, 'Properties').trigger('mousedown', { button: 0, ctrlKey: false });
+    await flushPromises();
+    expect(wrapper.get('#audioprocessing').attributes('aria-checked')).toBe('true');
+    wrapper.unmount();
   });
 
   it('shows changing tab states without adding Properties or Performance indicators', async () => {

@@ -17,6 +17,23 @@ afterEach(() => {
 });
 
 describe('audioTab', () => {
+  it('explains why audio is unavailable when the project disables processing', async () => {
+    window.__WE_DEVTOOLS_CONFIG__!.supportsAudioProcessing = false;
+    const [{ default: AudioTab }, { audioState }] = await Promise.all([
+      import('../../src/tabs/AudioTab.vue'),
+      import('../../src/audio'),
+    ]);
+    const wrapper = mount(AudioTab);
+    expect(wrapper.find('#audioprocessing').exists()).toBe(false);
+    expect(wrapper.get('#we-audio-spectrum-status').text()).toContain('Audio processing is disabled in the plugin configuration.');
+    const modes = wrapper.findAll('button[aria-pressed]');
+    expect(modes).toHaveLength(7);
+    expect(modes.every(button => button.element.hasAttribute('disabled'))).toBe(true);
+    await modes.find(button => button.text().includes('Track loop'))!.trigger('click');
+    expect(audioState.mode).toBe('off');
+    wrapper.unmount();
+  });
+
   it('skips spectrum paints outside the scroll area and redraws on return', async () => {
     let setVisible: (visible: boolean) => void;
     vi.stubGlobal('IntersectionObserver', class {
