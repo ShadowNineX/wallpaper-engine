@@ -9,9 +9,20 @@ migration); tags are used where they exist.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-13
+
+### Changed
+
+- The devtools now use Nuxt UI for scrolling, collapsible sections, form fields and a searchable experimental settings picker. Tabs remember their scroll position, expanded groups and unsent Runtime edits.
+- Property switches explain which controls they reveal. Folder pickers show how many files match. The launcher and playback buttons have new icons, and the control spacing and dividers are more consistent.
+
 ### Fixed
 
 - The package build now generates shared TypeScript declarations once. Concurrent ESM builds could replace the public listener types with the subset used by the Vite plugin.
+- Undocking a resized panel preserves its width and follows the pointer without wobbling. Scrolling over a focused number field no longer changes its value, and the audio graph stops drawing when out of view.
+- **Flip** and color options now affect the browser preview while keeping the devtools upright. Turning off audio recording suspends simulated callbacks and preserves the selected signal.
+- Runtime sends use the last applied FPS limit. The media controls preserve the current artwork until a replacement is ready and accept a nonzero position for tracks of unknown length.
+- Aether keeps gallery files in host order, falls back to the generated scene when media fails to load and restores the chosen colors when the media card is hidden.
 
 ## [2.0.0] - 2026-12-13
 
@@ -430,7 +441,8 @@ migration); tags are used where they exist.
   canvas encoding, and FPS-limited animation loops.
 - Added an example wallpaper, automated tests, build configuration, and CI.
 
-[Unreleased]: https://github.com/ShadowNineX/wallpaper-engine/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/ShadowNineX/wallpaper-engine/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/ShadowNineX/wallpaper-engine/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.6.0...v2.0.0
 [1.6.0]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/ShadowNineX/wallpaper-engine/compare/v1.4.0...v1.5.0
